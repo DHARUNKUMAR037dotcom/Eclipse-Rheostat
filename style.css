@@ -152,6 +152,20 @@ canvas {
   white-space: nowrap;
 }
 
+.hud-label--compact {
+  display: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .hud-metric dd {
   margin: 5px 0 0;
   color: #f0dfc3;
@@ -541,6 +555,14 @@ kbd {
   .hud-metric dt {
     font-size: 0.48rem;
     letter-spacing: 0.07em;
+  }
+
+  .hud-label--full {
+    display: none;
+  }
+
+  .hud-label--compact {
+    display: inline;
   }
 
   .hud-metric dd {

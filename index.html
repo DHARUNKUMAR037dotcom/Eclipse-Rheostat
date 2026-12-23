@@ -41,7 +41,11 @@
               <dd><time id="hud-timer" datetime="PT0S">00:00</time></dd>
             </div>
             <div class="hud-metric">
-              <dt>Conveyor speed</dt>
+              <dt>
+                <span class="visually-hidden">Conveyor speed</span>
+                <span class="hud-label--full" aria-hidden="true">Conveyor speed</span>
+                <span class="hud-label--compact" aria-hidden="true">Belt speed</span>
+              </dt>
               <dd id="hud-speed">1.2 m/s</dd>
             </div>
             <div class="hud-metric">
@@ -49,11 +53,19 @@
               <dd id="hud-collisions" title="Contacts with the observatory perimeter">00</dd>
             </div>
             <div class="hud-metric">
-              <dt>Tide direction</dt>
+              <dt>
+                <span class="visually-hidden">Tide direction</span>
+                <span class="hud-label--full" aria-hidden="true">Tide direction</span>
+                <span class="hud-label--compact" aria-hidden="true">Tide</span>
+              </dt>
               <dd id="hud-tide">Inbound</dd>
             </div>
             <div class="hud-metric hud-metric--power">
-              <dt>Rheostat power</dt>
+              <dt>
+                <span class="visually-hidden">Rheostat power</span>
+                <span class="hud-label--full" aria-hidden="true">Rheostat power</span>
+                <span class="hud-label--compact" aria-hidden="true">Rheostat</span>
+              </dt>
               <dd>
                 <span id="hud-power">82%</span>
                 <span
