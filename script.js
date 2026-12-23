@@ -36,10 +36,36 @@ const conveyorLanes = [
     width: 556,
     height: 31,
     direction: 1,
-    gap: 104,
+    gap: 220,
     items: [
-      { x: 250, width: 26, height: 19, speed: 27, type: "crate" },
-      { x: 525, width: 22, height: 21, speed: 27, type: "core" },
+      {
+        id: "upper-crate",
+        x: 250,
+        width: 26,
+        height: 19,
+        speed: 25,
+        type: "crate",
+        collisionRadius: 16,
+        knockback: 18,
+        collisionCooldownDuration: 0.8,
+        collisionCooldown: 0,
+        hitFlash: 0,
+        colliding: false,
+      },
+      {
+        id: "upper-core",
+        x: 525,
+        width: 22,
+        height: 21,
+        speed: 26,
+        type: "core",
+        collisionRadius: 12,
+        knockback: 10,
+        collisionCooldownDuration: 0.5,
+        collisionCooldown: 0,
+        hitFlash: 0,
+        colliding: false,
+      },
     ],
   },
   {
@@ -48,17 +74,43 @@ const conveyorLanes = [
     width: 656,
     height: 34,
     direction: -1,
-    gap: 104,
+    gap: 220,
     items: [
-      { x: 228, width: 22, height: 23, speed: 46, type: "core" },
-      { x: 558, width: 29, height: 20, speed: 46, type: "crate" },
+      {
+        id: "lower-core",
+        x: 228,
+        width: 22,
+        height: 23,
+        speed: 45,
+        type: "core",
+        collisionRadius: 14,
+        knockback: 14,
+        collisionCooldownDuration: 0.65,
+        collisionCooldown: 0,
+        hitFlash: 0,
+        colliding: false,
+      },
+      {
+        id: "lower-crate",
+        x: 558,
+        width: 29,
+        height: 20,
+        speed: 44,
+        type: "crate",
+        collisionRadius: 18,
+        knockback: 22,
+        collisionCooldownDuration: 1,
+        collisionCooldown: 0,
+        hitFlash: 0,
+        colliding: false,
+      },
     ],
   },
 ];
 
 const keys = new Set();
 const collisionContacts = new Set();
-const drone = { x: 480, y: 344, speed: 220, angle: 0 };
+const drone = { x: 480, y: 344, radius: 11, speed: 220, angle: 0 };
 let playing = false;
 let soundEnabled = false;
 let audioContext = null;
@@ -404,6 +456,7 @@ function drawConveyor(x, y, conveyorWidth, height, time, offset, direction) {
 function drawConveyorCargo(item, lane) {
   const y = lane.y + (lane.height - item.height) / 2;
   const centerX = item.x + item.width / 2;
+  const outline = item.hitFlash > 0 ? "#fff0c8" : "#ddbb85";
 
   context.save();
   context.beginPath();
@@ -412,12 +465,12 @@ function drawConveyorCargo(item, lane) {
   context.fill();
 
   if (item.type === "crate") {
-    roundedRect(item.x, y, item.width, item.height, 3, "#655541", "#ddbb85", 1.2);
+    roundedRect(item.x, y, item.width, item.height, 3, "#655541", outline, 1.2);
     roundedRect(item.x + 4, y + 3, item.width - 8, item.height - 6, 2, "#857051", "#ae9267", 1);
     line(item.x + 3, y + 5, item.x + item.width - 3, y + 5, "rgba(238, 210, 162, 0.8)", 1);
     line(centerX, y + 6, centerX, y + item.height - 4, "rgba(37, 39, 43, 0.65)", 1);
   } else {
-    roundedRect(item.x, y + 1, item.width, item.height - 2, 6, "#29494c", "#9accc0", 1.2);
+    roundedRect(item.x, y + 1, item.width, item.height - 2, 6, "#29494c", item.hitFlash > 0 ? outline : "#9accc0", 1.2);
     roundedRect(item.x + 3, y + 4, item.width - 6, item.height - 8, 4, "#3e7472", "#79b7ab", 1);
     roundedRect(centerX - 2, y + 5, 4, item.height - 10, 2, "#e5bd7d");
     line(item.x + 5, y + 2, item.x + item.width - 5, y + 2, "rgba(221, 240, 218, 0.8)", 1);
@@ -431,6 +484,8 @@ function updateConveyorItems(delta) {
   for (const lane of conveyorLanes) {
     for (const item of lane.items) {
       item.x += lane.direction * item.speed * speedScale * delta;
+      item.collisionCooldown = Math.max(0, item.collisionCooldown - delta);
+      item.hitFlash = Math.max(0, item.hitFlash - delta);
     }
 
     for (const item of lane.items) {
@@ -702,6 +757,33 @@ function registerCollision(side) {
   playUiTone(220);
 }
 
+function updateCargoCollisions() {
+  for (const lane of conveyorLanes) {
+    const cargoY = lane.y + lane.height / 2;
+    for (const item of lane.items) {
+      const cargoX = item.x + item.width / 2;
+      const dx = drone.x - cargoX;
+      const dy = drone.y - cargoY;
+      const collisionRadius = drone.radius + item.collisionRadius;
+      const touching = dx * dx + dy * dy <= collisionRadius * collisionRadius;
+      const contactId = `cargo:${item.id}`;
+
+      if (touching && !item.colliding) {
+        item.colliding = true;
+        if (item.collisionCooldown === 0) {
+          registerCollision(contactId);
+          item.collisionCooldown = item.collisionCooldownDuration;
+        }
+        item.x -= lane.direction * item.knockback;
+        item.hitFlash = 0.24;
+      } else if (!touching) {
+        item.colliding = false;
+        collisionContacts.delete(contactId);
+      }
+    }
+  }
+}
+
 function update(time) {
   const delta = Math.min((time - lastFrame) / 1000, 0.05);
   lastFrame = time;
@@ -759,6 +841,8 @@ function update(time) {
       }
       drone.angle = Math.atan2(dy, dx);
     }
+
+    updateCargoCollisions();
 
     hudUpdateElapsed += delta;
     if (hudUpdateElapsed >= 0.1) {
