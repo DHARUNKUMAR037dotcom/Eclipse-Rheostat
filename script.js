@@ -25,6 +25,8 @@ const rheostatControl = document.querySelector("#rheostat-control");
 const rheostatSlider = document.querySelector("#rheostat-alignment");
 const rheostatAlignmentValue = document.querySelector("#rheostat-alignment-value");
 const rheostatSpeed = document.querySelector("#rheostat-speed");
+const alignmentStepButtons = document.querySelectorAll("[data-alignment-step]");
+const alignmentPresetButtons = document.querySelectorAll("[data-alignment-value]");
 const sceneWidth = 960;
 const sceneHeight = 540;
 const conveyorLanes = [
@@ -587,10 +589,19 @@ document.querySelectorAll("[data-menu-back]").forEach((button) => {
 });
 
 rheostatSlider.addEventListener("input", () => {
-  alignment = Number(rheostatSlider.value);
-  updateConveyorSpeed();
-  updateRheostatReadout();
-  updateHud();
+  setRheostatAlignment(Number(rheostatSlider.value));
+});
+
+alignmentStepButtons.forEach((button) => {
+  button.addEventListener("click", () => {
+    setRheostatAlignment(alignment + Number(button.dataset.alignmentStep), true);
+  });
+});
+
+alignmentPresetButtons.forEach((button) => {
+  button.addEventListener("click", () => {
+    setRheostatAlignment(Number(button.dataset.alignmentValue), true);
+  });
 });
 
 soundButton.addEventListener("click", () => {
@@ -669,6 +680,17 @@ function updateRheostatReadout() {
     `${alignment}% ${alignment < 34 ? "umbra" : alignment > 66 ? "penumbra" : "transition"} alignment`,
   );
   rheostatSpeed.textContent = `${conveyorSpeed.toFixed(1)} m/s`;
+  alignmentPresetButtons.forEach((button) => {
+    button.setAttribute("aria-pressed", String(Number(button.dataset.alignmentValue) === alignment));
+  });
+}
+
+function setRheostatAlignment(value, focusSlider = false) {
+  alignment = Math.max(0, Math.min(100, Math.round(value)));
+  updateConveyorSpeed();
+  updateRheostatReadout();
+  updateHud();
+  if (focusSlider) rheostatSlider.focus();
 }
 
 function registerCollision(side) {
@@ -765,9 +787,37 @@ window.addEventListener("keydown", (event) => {
     return;
   }
 
-  if (event.target === rheostatSlider) return;
-
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+  const controlKey = event.key.toLowerCase();
+  if (playing && rheostatControl.contains(event.target)) {
+    let adjustment = null;
+    if (controlKey === "arrowleft" || controlKey === "arrowdown") adjustment = -1;
+    else if (controlKey === "arrowright" || controlKey === "arrowup") adjustment = 1;
+    else if (controlKey === "pagedown" || key === "-" || key === "_") adjustment = -5;
+    else if (controlKey === "pageup" || key === "+" || key === "=") adjustment = 5;
+    else if (controlKey === "home") adjustment = -alignment;
+    else if (controlKey === "end") adjustment = 100 - alignment;
+
+    if (adjustment !== null) {
+      event.preventDefault();
+      setRheostatAlignment(alignment + adjustment);
+    }
+    return;
+  }
+
+  if (playing && key === "r") {
+    event.preventDefault();
+    rheostatSlider.focus();
+    return;
+  }
+
+  if (playing && ["-", "_", "[", "+", "=", "]"].includes(key)) {
+    event.preventDefault();
+    const adjustment = ["-", "_", "["].includes(key) ? -5 : 5;
+    setRheostatAlignment(alignment + adjustment);
+    return;
+  }
+
   if (playing && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(key)) {
     event.preventDefault();
   }

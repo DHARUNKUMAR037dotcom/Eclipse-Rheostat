@@ -163,11 +163,45 @@ canvas {
   font-variant-numeric: tabular-nums;
 }
 
+.rheostat-control__adjust {
+  display: grid;
+  grid-template-columns: 27px minmax(0, 1fr) 27px;
+  align-items: center;
+  gap: 7px;
+  margin-top: 5px;
+}
+
+.rheostat-control__step {
+  display: grid;
+  width: 27px;
+  height: 23px;
+  place-items: center;
+  border: 1px solid rgb(197 188 167 / 30%);
+  border-radius: 4px;
+  background: rgb(255 255 255 / 4%);
+  color: #e7c994;
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.rheostat-control__step:hover {
+  border-color: #e0b47c;
+  background: rgb(224 180 124 / 12%);
+}
+
+.rheostat-control__step:focus-visible,
+.rheostat-control__ends button:focus-visible {
+  outline: 2px solid #e0b47c;
+  outline-offset: 2px;
+}
+
 .rheostat-control__slider {
   display: block;
   width: 100%;
   height: 18px;
-  margin: 5px 0 1px;
+  margin: 0;
   appearance: none;
   background: transparent;
   cursor: pointer;
@@ -214,13 +248,31 @@ canvas {
 .rheostat-control__ends {
   display: flex;
   justify-content: space-between;
+  margin-top: 2px;
+}
+
+.rheostat-control__ends button {
+  padding: 1px 0;
+  border: 0;
+  background: transparent;
   color: #989ca7;
+  font: inherit;
   font-size: 0.5rem;
   font-weight: 600;
   letter-spacing: 0.12em;
+  cursor: pointer;
+}
+
+.rheostat-control__ends button:hover,
+.rheostat-control__ends button[aria-pressed="true"] {
+  color: #edca93;
 }
 
 .rheostat-control__hint {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 3px 8px;
   margin: 7px 0 0;
   color: #a6a8b2;
   font-size: 0.65rem;
@@ -231,6 +283,11 @@ canvas {
   color: #b7d1b3;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
+}
+
+.rheostat-control__shortcuts {
+  color: #858b98;
+  font-size: 0.56rem;
 }
 
 .game-hud__grid {
@@ -665,9 +722,24 @@ kbd {
     font-size: 0.68rem;
   }
 
+  .rheostat-control__adjust {
+    grid-template-columns: 24px minmax(0, 1fr) 24px;
+    gap: 5px;
+    margin-top: 3px;
+  }
+
+  .rheostat-control__step {
+    width: 24px;
+    height: 21px;
+    font-size: 0.88rem;
+  }
+
   .rheostat-control__slider {
     height: 16px;
-    margin-top: 3px;
+  }
+
+  .rheostat-control__shortcuts {
+    font-size: 0.49rem;
   }
 
   .rheostat-control__ends {
