@@ -1506,7 +1506,6 @@ function updateCargoObjectCollisions(delta) {
         : Infinity;
       const warning = colliding || gap <= 72 || timeToCollision <= 4;
       const pairId = [follower.id, leader.id].sort().join(":");
-      const contactId = `cargo-pair:${pairId}`;
 
       if (warning) {
         const warningLevel = colliding ? 2 : 1;
@@ -1519,7 +1518,6 @@ function updateCargoObjectCollisions(delta) {
         leader.hitFlash = Math.max(leader.hitFlash, 0.24);
 
         if (!cargoCollisionCooldowns.has(pairId)) {
-          if (gameState === GAME_STATES.PLAYING) registerCollision(contactId);
           cargoCollisionCooldowns.set(
             pairId,
             Math.max(follower.collisionCooldownDuration, leader.collisionCooldownDuration),
@@ -1528,8 +1526,6 @@ function updateCargoObjectCollisions(delta) {
 
         const correction = collisionPadding + 8 - gap;
         follower.x -= getLaneDirection(lane) * correction;
-      } else {
-        collisionContacts.delete(contactId);
       }
     }
 
@@ -1538,6 +1534,41 @@ function updateCargoObjectCollisions(delta) {
         playCollisionWarningSound(item.warningLevel > 1);
         break;
       }
+    }
+  }
+}
+
+function updateDroneCargoCollisions() {
+  if (gameState !== GAME_STATES.PLAYING || (selectedLevel === "01" && !tutorialPanel.hidden)) return;
+
+  for (const lane of getActiveConveyorLanes()) {
+    for (const item of lane.items) {
+      const contactId = `drone-cargo:${item.id}`;
+      const deltaX = drone.x - (item.x + item.width / 2);
+      const deltaY = drone.y - (lane.y + lane.height / 2);
+      const contactDistance = drone.radius + item.collisionRadius;
+      const colliding = deltaX * deltaX + deltaY * deltaY <= contactDistance * contactDistance;
+      item.colliding = colliding;
+
+      if (!colliding) {
+        collisionContacts.delete(contactId);
+        continue;
+      }
+      if (collisionContacts.has(contactId)) continue;
+      if (item.collisionCooldown > 0) {
+        collisionContacts.add(contactId);
+        continue;
+      }
+
+      registerCollision(contactId);
+      item.collisionCooldown = item.collisionCooldownDuration;
+      item.hitFlash = Math.max(item.hitFlash, 0.24);
+
+      const distance = Math.hypot(deltaX, deltaY);
+      const normalX = distance > 0 ? deltaX / distance : 0;
+      const normalY = distance > 0 ? deltaY / distance : -1;
+      drone.x = Math.max(28, Math.min(sceneWidth - 28, drone.x + normalX * item.knockback));
+      drone.y = Math.max(65, Math.min(sceneHeight - 32, drone.y + normalY * item.knockback));
     }
   }
 }
@@ -1615,6 +1646,8 @@ function update(time) {
       }
       drone.angle = Math.atan2(dy, dx);
     }
+
+    updateDroneCargoCollisions();
 
     if (selectedLevel === "01" && tutorialPanel.hidden) {
       if (collisionCount >= levelOneCollisionLimit) {
@@ -1714,6 +1747,12 @@ window.addEventListener("keyup", (event) => {
 });
 
 window.addEventListener("blur", () => keys.clear());
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    keys.clear();
+    pauseGame();
+  }
+});
 window.addEventListener("resize", resizeCanvas);
 
 createStars();
