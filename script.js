@@ -33,6 +33,7 @@ const sceneHeight = 540;
 const eclipseCycleDuration = 36;
 const penumbraRadius = 230;
 const umbraRadius = 70;
+const tidePhaseDuration = 12;
 const conveyorLanes = [
   {
     x: 202,
@@ -209,6 +210,18 @@ function getEclipseShadowState() {
     return { x: shadowX, zone: "Penumbra", efficiency: 0.58 + easedProgress * 0.42 };
   }
   return { x: shadowX, zone: "Sunlight", efficiency: 1 };
+}
+
+function getTideState() {
+  const isFlood = Math.floor(elapsedSeconds / tidePhaseDuration) % 2 === 0;
+  return {
+    name: isFlood ? "Flood" : "Ebb",
+    directionMultiplier: isFlood ? 1 : -1,
+  };
+}
+
+function getLaneDirection(lane) {
+  return lane.direction * getTideState().directionMultiplier;
 }
 
 function drawSolarShadow() {
@@ -569,18 +582,19 @@ function updateConveyorItems(delta) {
   const speedScale = conveyorSpeed / 1.2;
 
   for (const lane of conveyorLanes) {
+    const direction = getLaneDirection(lane);
     for (const item of lane.items) {
-      item.x += lane.direction * item.speed * speedScale * delta;
+      item.x += direction * item.speed * speedScale * delta;
       item.collisionCooldown = Math.max(0, item.collisionCooldown - delta);
       item.hitFlash = Math.max(0, item.hitFlash - delta);
     }
 
     for (const item of lane.items) {
       const others = lane.items.filter((other) => other !== item);
-      if (lane.direction > 0 && item.x + item.width > lane.x + lane.width - 4) {
+      if (direction > 0 && item.x + item.width > lane.x + lane.width - 4) {
         const trailingItem = Math.min(...others.map((other) => other.x));
         item.x = trailingItem - item.width - lane.gap;
-      } else if (lane.direction < 0 && item.x < lane.x + 4) {
+      } else if (direction < 0 && item.x < lane.x + 4) {
         const trailingItem = Math.max(...others.map((other) => other.x + other.width));
         item.x = trailingItem + lane.gap;
       }
@@ -589,7 +603,7 @@ function updateConveyorItems(delta) {
 }
 
 function getCargoProgress(lane, item) {
-  const progress = lane.direction > 0
+  const progress = getLaneDirection(lane) > 0
     ? item.x - lane.x
     : lane.x + lane.width - item.x - item.width;
   return ((progress % lane.width) + lane.width) % lane.width;
@@ -788,7 +802,7 @@ function drawScene(time) {
   drawSupportMachinery(time);
   for (let index = 0; index < conveyorLanes.length; index += 1) {
     const lane = conveyorLanes[index];
-    drawConveyor(lane.x, lane.y, lane.width, lane.height, time, index * 17, lane.direction);
+    drawConveyor(lane.x, lane.y, lane.width, lane.height, time, index * 17, getLaneDirection(lane));
     for (const item of lane.items) {
       drawConveyorCargo(item, lane);
     }
@@ -806,6 +820,7 @@ function updateHud() {
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
   const shadow = getEclipseShadowState();
+  const tide = getTideState();
   const rheostatPower = Math.round((66 + alignment * 0.32) * shadow.efficiency);
 
   hudLevel.textContent = selectedLevel;
@@ -814,7 +829,7 @@ function updateHud() {
   hudTimer.setAttribute("datetime", `PT${totalSeconds}S`);
   hudSpeed.textContent = `${conveyorSpeed.toFixed(1)} m/s`;
   hudCollisions.textContent = String(collisionCount).padStart(2, "0");
-  hudTide.textContent = Math.floor(elapsedSeconds / 12) % 2 === 0 ? "Inbound" : "Outbound";
+  hudTide.textContent = tide.name;
   hudPower.textContent = `${rheostatPower}%`;
   hudPowerFill.style.width = `${rheostatPower}%`;
   hudPowerTrack.setAttribute("aria-valuenow", String(rheostatPower));
@@ -912,7 +927,7 @@ function updateCargoObjectCollisions(delta) {
         }
 
         const correction = collisionPadding + 8 - gap;
-        follower.x -= lane.direction * correction;
+        follower.x -= getLaneDirection(lane) * correction;
       } else {
         collisionContacts.delete(contactId);
       }
@@ -924,12 +939,12 @@ function update(time) {
   const delta = Math.min((time - lastFrame) / 1000, 0.05);
   lastFrame = time;
   eclipseElapsed += delta;
+  if (playing) elapsedSeconds += delta;
   updateConveyorSpeed();
   updateConveyorItems(delta);
   updateCargoObjectCollisions(delta);
 
   if (playing) {
-    elapsedSeconds += delta;
     let dx = 0;
     let dy = 0;
     if (keys.has("ArrowLeft") || keys.has("a")) dx -= 1;
