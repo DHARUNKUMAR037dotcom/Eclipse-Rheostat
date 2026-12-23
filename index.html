@@ -184,7 +184,7 @@
             <p class="menu-panel__eyebrow"><span></span> Flight manual</p>
             <h2 class="menu-panel__title" id="instructions-heading" tabindex="-1">How to play</h2>
             <p class="menu-panel__description">
-              Level 1 is a guided room with one conveyor and the shared rheostat. Score builds as you travel; cargo and perimeter impacts count as collisions. Amber warnings show when cargo is closing in. A passing penumbra gradually reduces output, and the umbra dims it further. Conveyor current reverses every 12 seconds as the tide switches between flood and ebb. Press R to select the rheostat, use arrow keys to tune, or click and drag the slider. Plus/minus buttons adjust in steps.
+              Level 1 is a guided room with one conveyor and the shared rheostat. Earn 250 travel points within 60 seconds and stay below three collisions to complete training. Score builds as you move; amber warnings show when cargo is closing in. A passing penumbra gradually reduces output, and the umbra dims it further. Conveyor current reverses every 12 seconds as the tide switches between flood and ebb. Press R to select the rheostat, use arrow keys to tune, or click and drag the slider. Plus/minus buttons adjust in steps.
             </p>
             <div class="instruction-list">
               <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Move the drone</span></div>
@@ -228,7 +228,41 @@
             </button>
           </section>
         </div>
+
+        <div class="level-result" id="level-result" hidden>
+          <section class="level-result__panel" role="dialog" aria-modal="true" aria-labelledby="level-result-title">
+            <p class="level-result__eyebrow" id="level-result-eyebrow">TRAINING COMPLETE</p>
+            <h2 class="level-result__title" id="level-result-title">Level Completed</h2>
+            <p class="level-result__copy" id="level-result-copy"></p>
+            <p class="level-result__stats" id="level-result-stats"></p>
+            <div class="level-result__actions">
+              <button class="menu-button menu-button--primary" id="retry-level-button" type="button">Retry level</button>
+              <button class="menu-button" id="result-menu-button" type="button">Main menu</button>
+            </div>
+          </section>
+        </div>
       </section>
+
+      <aside class="level-objectives" id="level-objectives" aria-label="Level 1 objectives" hidden>
+        <h2 class="level-objectives__title">Training objectives</h2>
+        <dl class="level-objectives__list">
+          <div class="level-objective level-objective--score">
+            <dt>Earn 250 travel points</dt>
+            <dd>
+              <span id="objective-score">0 / 250</span>
+              <progress id="objective-score-progress" max="250" value="0" aria-label="Travel points objective"></progress>
+            </dd>
+          </div>
+          <div class="level-objective">
+            <dt>Survive for 60 seconds</dt>
+            <dd id="objective-time">01:00</dd>
+          </div>
+          <div class="level-objective">
+            <dt>Stay below 3 collisions</dt>
+            <dd id="objective-collisions">0 / 3</dd>
+          </div>
+        </dl>
+      </aside>
 
       <footer class="game__footer">
         <p>Pilot the inspection drone</p>

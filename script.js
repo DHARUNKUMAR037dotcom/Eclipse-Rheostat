@@ -34,12 +34,27 @@ const tutorialStepTitle = document.querySelector("#tutorial-step-title");
 const tutorialStepCopy = document.querySelector("#tutorial-step-copy");
 const tutorialNextButton = document.querySelector("#tutorial-next");
 const tutorialSkipButton = document.querySelector("#tutorial-skip");
+const levelObjectives = document.querySelector("#level-objectives");
+const objectiveScore = document.querySelector("#objective-score");
+const objectiveScoreProgress = document.querySelector("#objective-score-progress");
+const objectiveTime = document.querySelector("#objective-time");
+const objectiveCollisions = document.querySelector("#objective-collisions");
+const levelResult = document.querySelector("#level-result");
+const levelResultEyebrow = document.querySelector("#level-result-eyebrow");
+const levelResultTitle = document.querySelector("#level-result-title");
+const levelResultCopy = document.querySelector("#level-result-copy");
+const levelResultStats = document.querySelector("#level-result-stats");
+const retryLevelButton = document.querySelector("#retry-level-button");
+const resultMenuButton = document.querySelector("#result-menu-button");
 const sceneWidth = 960;
 const sceneHeight = 540;
 const eclipseCycleDuration = 36;
 const penumbraRadius = 230;
 const umbraRadius = 70;
 const tidePhaseDuration = 12;
+const levelOneDuration = 60;
+const levelOneScoreTarget = 250;
+const levelOneCollisionLimit = 3;
 const conveyorLanes = [
   {
     x: 202,
@@ -154,6 +169,7 @@ let elapsedSeconds = 0;
 let score = 0;
 let scoreDistance = 0;
 let collisionCount = 0;
+let levelOneElapsed = 0;
 let conveyorSpeed = 1.2;
 let alignment = 50;
 let eclipseElapsed = 0;
@@ -750,8 +766,48 @@ function renderTutorialStep() {
     tutorialStep === tutorialSteps.length - 1 ? "Start run" : "Next tip";
 }
 
+function formatClock(totalSeconds) {
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
+function updateLevelOneObjectives() {
+  const remaining = Math.max(0, Math.ceil(levelOneDuration - levelOneElapsed));
+  objectiveScore.textContent = `${Math.min(score, levelOneScoreTarget)} / ${levelOneScoreTarget}`;
+  objectiveScoreProgress.value = Math.min(score, levelOneScoreTarget);
+  objectiveTime.textContent = formatClock(remaining);
+  objectiveCollisions.textContent = `${collisionCount} / ${levelOneCollisionLimit}`;
+}
+
+function finishLevelOne(won) {
+  if (!playing || selectedLevel !== "01") return;
+
+  playing = false;
+  keys.clear();
+  tutorialPanel.hidden = true;
+  gameHud.hidden = true;
+  rheostatControl.hidden = true;
+  levelObjectives.hidden = true;
+  levelResult.hidden = false;
+  levelResult.classList.toggle("level-result--success", won);
+  levelResultEyebrow.textContent = won ? "TRAINING COMPLETE" : "TRAINING ABORTED";
+  levelResultTitle.textContent = won ? "Level Completed" : "Run Failed";
+  levelResultCopy.textContent = won
+    ? "Rheostat stable. You completed the tutorial objectives."
+    : collisionCount >= levelOneCollisionLimit
+      ? "Collision limit reached. Retry and use the amber warnings to keep cargo clear."
+      : "Time expired before the score target was reached. Retry and keep moving.";
+  levelResultStats.textContent =
+    `Score ${score} / ${levelOneScoreTarget} · Collisions ${collisionCount} / ${levelOneCollisionLimit} · Time ${formatClock(Math.max(0, Math.ceil(levelOneDuration - levelOneElapsed)))}`;
+  screen.setAttribute("aria-label", won ? "Level 1 completed" : "Level 1 failed");
+  retryLevelButton.focus();
+  playUiTone(won ? 760 : 180);
+}
+
 function startGame() {
   elapsedSeconds = 0;
+  levelOneElapsed = 0;
   score = 0;
   scoreDistance = 0;
   collisionCount = 0;
@@ -769,9 +825,12 @@ function startGame() {
   menuOverlay.hidden = true;
   gameHud.hidden = false;
   rheostatControl.hidden = false;
+  levelObjectives.hidden = selectedLevel !== "01";
+  levelResult.hidden = true;
   tutorialPanel.hidden = selectedLevel !== "01";
   tutorialStep = 0;
   if (selectedLevel === "01") renderTutorialStep();
+  updateLevelOneObjectives();
   screen.setAttribute("aria-label", `Eclipse Rheostat gameplay, sector ${selectedLevel}`);
   screen.focus();
   playUiTone(660);
@@ -836,6 +895,7 @@ document.querySelectorAll("[data-level]").forEach((button) => {
 launchLevelButton.addEventListener("click", startGame);
 tutorialNextButton.addEventListener("click", () => {
   if (tutorialStep === tutorialSteps.length - 1) {
+    cargoCollisionCooldowns.clear();
     tutorialPanel.hidden = true;
     return;
   }
@@ -843,7 +903,21 @@ tutorialNextButton.addEventListener("click", () => {
   renderTutorialStep();
 });
 tutorialSkipButton.addEventListener("click", () => {
+  cargoCollisionCooldowns.clear();
   tutorialPanel.hidden = true;
+});
+retryLevelButton.addEventListener("click", () => {
+  levelResult.hidden = true;
+  startGame();
+});
+resultMenuButton.addEventListener("click", () => {
+  levelResult.hidden = true;
+  menuOverlay.hidden = false;
+  gameHud.hidden = true;
+  rheostatControl.hidden = true;
+  levelObjectives.hidden = true;
+  showMenuView("home", true);
+  screen.setAttribute("aria-label", "Eclipse Rheostat main menu");
 });
 
 function drawScene(time) {
@@ -871,22 +945,24 @@ function drawScene(time) {
 
 function updateHud() {
   const totalSeconds = Math.floor(elapsedSeconds);
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
+  const timerValue = selectedLevel === "01"
+    ? Math.max(0, Math.ceil(levelOneDuration - levelOneElapsed))
+    : totalSeconds;
   const shadow = getEclipseShadowState();
   const tide = getTideState();
   const rheostatPower = Math.round((66 + alignment * 0.32) * shadow.efficiency);
 
   hudLevel.textContent = selectedLevel;
   hudScore.textContent = String(score).padStart(6, "0");
-  hudTimer.textContent = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
-  hudTimer.setAttribute("datetime", `PT${totalSeconds}S`);
+  hudTimer.textContent = formatClock(timerValue);
+  hudTimer.setAttribute("datetime", `PT${timerValue}S`);
   hudSpeed.textContent = `${conveyorSpeed.toFixed(1)} m/s`;
   hudCollisions.textContent = String(collisionCount).padStart(2, "0");
   hudTide.textContent = tide.name;
   hudPower.textContent = `${rheostatPower}%`;
   hudPowerFill.style.width = `${rheostatPower}%`;
   hudPowerTrack.setAttribute("aria-valuenow", String(rheostatPower));
+  if (selectedLevel === "01") updateLevelOneObjectives();
 }
 
 function updateConveyorSpeed() {
@@ -919,6 +995,7 @@ function setRheostatAlignment(value, focusSlider = false) {
 }
 
 function registerCollision(side) {
+  if (!playing || (selectedLevel === "01" && !tutorialPanel.hidden)) return;
   if (collisionContacts.has(side)) return;
 
   collisionContacts.add(side);
@@ -993,7 +1070,10 @@ function update(time) {
   const delta = Math.min((time - lastFrame) / 1000, 0.05);
   lastFrame = time;
   eclipseElapsed += delta;
-  if (playing) elapsedSeconds += delta;
+  if (playing) {
+    elapsedSeconds += delta;
+    if (selectedLevel === "01" && tutorialPanel.hidden) levelOneElapsed += delta;
+  }
   updateConveyorSpeed();
   updateConveyorItems(delta);
   updateCargoObjectCollisions(delta);
@@ -1041,13 +1121,25 @@ function update(time) {
       if (moveY < 0) collisionContacts.delete("bottom");
 
       const distance = Math.hypot(drone.x - previousX, drone.y - previousY);
-      scoreDistance += distance;
-      const earnedPoints = Math.floor(scoreDistance / 16);
-      if (earnedPoints > 0) {
-        score += earnedPoints;
-        scoreDistance -= earnedPoints * 16;
+      if (selectedLevel !== "01" || tutorialPanel.hidden) {
+        scoreDistance += distance;
+        const earnedPoints = Math.floor(scoreDistance / 16);
+        if (earnedPoints > 0) {
+          score += earnedPoints;
+          scoreDistance -= earnedPoints * 16;
+          hudScore.textContent = String(score).padStart(6, "0");
+          if (selectedLevel === "01") updateLevelOneObjectives();
+        }
       }
       drone.angle = Math.atan2(dy, dx);
+    }
+
+    if (selectedLevel === "01" && tutorialPanel.hidden) {
+      if (collisionCount >= levelOneCollisionLimit) {
+        finishLevelOne(false);
+      } else if (levelOneElapsed >= levelOneDuration) {
+        finishLevelOne(score >= levelOneScoreTarget);
+      }
     }
 
     hudUpdateElapsed += delta;
@@ -1069,6 +1161,7 @@ window.addEventListener("keydown", (event) => {
       menuOverlay.hidden = false;
       gameHud.hidden = true;
       rheostatControl.hidden = true;
+      levelObjectives.hidden = true;
       tutorialPanel.hidden = true;
       showMenuView("home", true);
       screen.setAttribute("aria-label", "Eclipse Rheostat main menu");
