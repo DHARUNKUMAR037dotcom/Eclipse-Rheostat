@@ -18,7 +18,7 @@
         <p class="game__status"><span class="status-dot"></span> Dome active</p>
       </header>
 
-      <section class="game__screen" aria-label="Eclipse Rheostat main menu" tabindex="0">
+      <section class="game__screen" aria-label="Eclipse Rheostat main menu" data-game-state="start" tabindex="0">
         <canvas
           id="game-canvas"
           aria-label="A lunar observatory beneath an eclipse. Move the inspection drone with the arrow keys or W, A, S, and D."
@@ -82,6 +82,10 @@
             </div>
           </dl>
         </aside>
+
+        <button class="game-pause-button" id="pause-button" type="button" aria-label="Pause game" hidden>
+          Pause
+        </button>
 
         <aside
           class="rheostat-control"
@@ -233,12 +237,12 @@
             <p class="menu-panel__eyebrow"><span></span> Flight manual</p>
             <h2 class="menu-panel__title" id="instructions-heading" tabindex="-1">How to play</h2>
             <p class="menu-panel__description">
-              Level 1 is a guided room with one conveyor and a shared rheostat. Earn 250 travel points within 60 seconds and stay below three collisions to complete training. Level 2 adds split conveyor lanes, four cargo types, and an independent rheostat for each lane; press R to switch controls. In Level 2, tides reverse every 6 seconds, eclipse shadows pass every 18 seconds, belts surge independently, and cargo moves faster. Score builds as you move; amber warnings show when cargo is closing in. A passing penumbra gradually reduces output, and the umbra dims it further. In other sectors, conveyor current reverses every 12 seconds as the tide switches between flood and ebb. Use arrow keys to tune the focused rheostat, or click and drag its slider. Plus/minus buttons adjust in steps.
+              Level 1 is a guided room with one conveyor and a shared rheostat. Earn 250 travel points within 60 seconds and stay below three collisions to complete training. Level 2 adds split conveyor lanes, four cargo types, and an independent rheostat for each lane; press R to switch controls. In Level 2, tides reverse every 6 seconds, eclipse shadows pass every 18 seconds, belts surge independently, and cargo moves faster. Score builds as you move; amber warnings show when cargo is closing in. A passing penumbra gradually reduces output, and the umbra dims it further. In other sectors, conveyor current reverses every 12 seconds as the tide switches between flood and ebb. Use arrow keys to tune the focused rheostat, or click and drag its slider. Plus/minus buttons adjust in steps. Press P or Escape to pause; resume, restart, or return to the menu from the pause screen.
             </p>
             <div class="instruction-list">
               <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Move the drone</span></div>
               <div><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd><span>Alternative controls</span></div>
-              <div><kbd>ESC</kbd><span>Return to the main menu</span></div>
+              <div><kbd>P</kbd><kbd>ESC</kbd><span>Pause or resume the game</span></div>
             </div>
             <button class="menu-button menu-button--primary menu-button--wide" type="button" data-menu-back>
               Return to menu
@@ -278,6 +282,19 @@
           </section>
         </div>
 
+        <div class="pause-overlay" id="pause-overlay" hidden>
+          <section class="pause-overlay__panel" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+            <p class="level-result__eyebrow">MISSION PAUSED</p>
+            <h2 class="level-result__title" id="pause-title">Take a breather</h2>
+            <p class="level-result__copy">Your run is paused. Resume when you are ready, or restart this sector.</p>
+            <div class="level-result__actions">
+              <button class="menu-button menu-button--primary" id="resume-button" type="button">Resume</button>
+              <button class="menu-button" id="pause-restart-button" type="button">Restart</button>
+              <button class="menu-button" id="pause-menu-button" type="button">Main menu</button>
+            </div>
+          </section>
+        </div>
+
         <div class="level-result" id="level-result" hidden>
           <section class="level-result__panel" role="dialog" aria-modal="true" aria-labelledby="level-result-title">
             <p class="level-result__eyebrow" id="level-result-eyebrow">TRAINING COMPLETE</p>
@@ -285,7 +302,7 @@
             <p class="level-result__copy" id="level-result-copy"></p>
             <p class="level-result__stats" id="level-result-stats"></p>
             <div class="level-result__actions">
-              <button class="menu-button menu-button--primary" id="retry-level-button" type="button">Retry level</button>
+              <button class="menu-button menu-button--primary" id="retry-level-button" type="button">Restart level</button>
               <button class="menu-button" id="result-menu-button" type="button">Main menu</button>
             </div>
           </section>

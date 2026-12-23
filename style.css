@@ -249,6 +249,37 @@ canvas {
   display: none;
 }
 
+.game-pause-button {
+  position: absolute;
+  z-index: 5;
+  right: 12px;
+  bottom: 52px;
+  min-height: 30px;
+  padding: 5px 10px;
+  border: 1px solid rgb(197 188 167 / 34%);
+  border-radius: 5px;
+  background: rgb(12 16 26 / 88%);
+  color: #e4c28f;
+  font: inherit;
+  font-size: 0.65rem;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+
+.game-pause-button:hover {
+  border-color: #e0b47c;
+  color: #f0dfc3;
+}
+
+.game-pause-button:focus-visible {
+  outline: 2px solid #e0b47c;
+  outline-offset: 2px;
+}
+
+.game-pause-button[hidden] {
+  display: none;
+}
+
 .rheostat-control__eyebrow {
   margin: 0 0 6px;
   color: #a6a8b2;
@@ -624,11 +655,27 @@ canvas {
   backdrop-filter: blur(7px);
 }
 
+.pause-overlay {
+  position: absolute;
+  z-index: 7;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(5 7 14 / 76%);
+  backdrop-filter: blur(7px);
+}
+
+.pause-overlay[hidden] {
+  display: none;
+}
+
 .level-result[hidden] {
   display: none;
 }
 
-.level-result__panel {
+.level-result__panel,
+.pause-overlay__panel {
   width: min(390px, 100%);
   padding: 25px 27px 22px;
   border: 1px solid rgb(221 194 155 / 34%);
@@ -1028,7 +1075,8 @@ kbd {
     gap: 7px;
   }
 
-  .level-result__panel {
+  .level-result__panel,
+  .pause-overlay__panel {
     padding: 10px 12px;
   }
 

@@ -47,6 +47,11 @@ const objectiveScore = document.querySelector("#objective-score");
 const objectiveScoreProgress = document.querySelector("#objective-score-progress");
 const objectiveTime = document.querySelector("#objective-time");
 const objectiveCollisions = document.querySelector("#objective-collisions");
+const pauseButton = document.querySelector("#pause-button");
+const pauseOverlay = document.querySelector("#pause-overlay");
+const resumeButton = document.querySelector("#resume-button");
+const pauseRestartButton = document.querySelector("#pause-restart-button");
+const pauseMenuButton = document.querySelector("#pause-menu-button");
 const levelResult = document.querySelector("#level-result");
 const levelResultEyebrow = document.querySelector("#level-result-eyebrow");
 const levelResultTitle = document.querySelector("#level-result-title");
@@ -188,6 +193,11 @@ const levelTwoLanes = conveyorLanes.map((lane, index) => ({
         ]),
   ],
 }));
+const initialCargoPositions = new Map(
+  [...conveyorLanes, ...levelTwoLanes].flatMap((lane) =>
+    lane.items.map((item) => [item.id, item.x]),
+  ),
+);
 
 const tutorialLanes = [conveyorLanes[0]];
 const tutorialSteps = [
@@ -212,7 +222,14 @@ const keys = new Set();
 const collisionContacts = new Set();
 const cargoCollisionCooldowns = new Map();
 const drone = { x: 480, y: 344, radius: 11, speed: 220, angle: 0 };
-let playing = false;
+const GAME_STATES = Object.freeze({
+  START: "start",
+  PLAYING: "playing",
+  PAUSED: "paused",
+  LEVEL_COMPLETED: "level-completed",
+  GAME_OVER: "game-over",
+});
+let gameState = GAME_STATES.START;
 let soundEnabled = false;
 let audioContext = null;
 let masterGain = null;
@@ -965,7 +982,7 @@ function stopConveyorSound() {
 }
 
 function syncConveyorSound() {
-  if (!soundEnabled || !playing) {
+  if (!soundEnabled || gameState !== GAME_STATES.PLAYING) {
     stopConveyorSound();
     return;
   }
@@ -990,7 +1007,7 @@ function playRheostatAdjustmentSound(value, channel) {
 
 function playCollisionWarningSound(urgent) {
   const now = performance.now() / 1000;
-  if (!playing || !soundEnabled || now - lastWarningSoundTime < 0.16) return;
+  if (gameState !== GAME_STATES.PLAYING || !soundEnabled || now - lastWarningSoundTime < 0.16) return;
   lastWarningSoundTime = now;
   playTone(urgent ? 880 : 660, urgent ? 0.18 : 0.11, "square", urgent ? 0.035 : 0.022);
 }
@@ -1054,6 +1071,62 @@ function showMenuView(view, moveFocus = false) {
   }
 }
 
+function transitionToState(nextState) {
+  gameState = nextState;
+  screen.dataset.gameState = nextState;
+
+  const sessionActive =
+    nextState === GAME_STATES.PLAYING || nextState === GAME_STATES.PAUSED;
+  const terminal =
+    nextState === GAME_STATES.LEVEL_COMPLETED || nextState === GAME_STATES.GAME_OVER;
+  menuOverlay.hidden = nextState !== GAME_STATES.START;
+  gameHud.hidden = !sessionActive;
+  gameSoundButton.hidden = !sessionActive;
+  pauseButton.hidden = nextState !== GAME_STATES.PLAYING;
+  pauseOverlay.hidden = nextState !== GAME_STATES.PAUSED;
+  levelResult.hidden = !terminal;
+  rheostatControl.hidden = !sessionActive;
+  secondaryRheostatControl.hidden = !sessionActive || selectedLevel !== "02";
+  levelObjectives.hidden = !sessionActive || selectedLevel !== "01";
+  if (nextState === GAME_STATES.START || terminal) tutorialPanel.hidden = true;
+
+  const stateLabels = {
+    [GAME_STATES.START]: "Eclipse Rheostat main menu",
+    [GAME_STATES.PLAYING]: `Eclipse Rheostat gameplay, sector ${selectedLevel}`,
+    [GAME_STATES.PAUSED]: "Eclipse Rheostat paused",
+    [GAME_STATES.LEVEL_COMPLETED]: `Sector ${selectedLevel} completed`,
+    [GAME_STATES.GAME_OVER]: `Game over, sector ${selectedLevel}`,
+  };
+  screen.setAttribute("aria-label", stateLabels[nextState]);
+
+  if (nextState !== GAME_STATES.PLAYING) {
+    keys.clear();
+    stopConveyorSound();
+  }
+  if (nextState === GAME_STATES.START || terminal) stopBackgroundMusic();
+  if (nextState === GAME_STATES.PLAYING && soundEnabled) {
+    startBackgroundMusic();
+    syncConveyorSound();
+  }
+}
+
+function pauseGame() {
+  if (gameState !== GAME_STATES.PLAYING) return;
+  transitionToState(GAME_STATES.PAUSED);
+  resumeButton.focus();
+}
+
+function resumeGame() {
+  if (gameState !== GAME_STATES.PAUSED) return;
+  transitionToState(GAME_STATES.PLAYING);
+  screen.focus();
+}
+
+function returnToStart() {
+  transitionToState(GAME_STATES.START);
+  showMenuView("home", true);
+}
+
 function getActiveConveyorLanes() {
   if (selectedLevel === "01") return tutorialLanes;
   return selectedLevel === "02" ? levelTwoLanes : conveyorLanes;
@@ -1083,22 +1156,11 @@ function updateLevelOneObjectives() {
 }
 
 function finishLevelOne(won) {
-  if (!playing || selectedLevel !== "01") return;
+  if (gameState !== GAME_STATES.PLAYING || selectedLevel !== "01") return;
 
-  playing = false;
-  gameSoundButton.hidden = true;
-  stopConveyorSound();
-  stopBackgroundMusic();
-  keys.clear();
-  tutorialPanel.hidden = true;
-  gameHud.hidden = true;
-  rheostatControl.hidden = true;
-  secondaryRheostatControl.hidden = true;
-  levelObjectives.hidden = true;
-  levelResult.hidden = false;
   levelResult.classList.toggle("level-result--success", won);
-  levelResultEyebrow.textContent = won ? "TRAINING COMPLETE" : "TRAINING ABORTED";
-  levelResultTitle.textContent = won ? "Level Completed" : "Run Failed";
+  levelResultEyebrow.textContent = won ? "TRAINING COMPLETE" : "MISSION FAILED";
+  levelResultTitle.textContent = won ? "Level Completed" : "Game Over";
   levelResultCopy.textContent = won
     ? "Rheostat stable. You completed the tutorial objectives."
     : collisionCount >= levelOneCollisionLimit
@@ -1106,19 +1168,31 @@ function finishLevelOne(won) {
       : "Time expired before the score target was reached. Retry and keep moving.";
   levelResultStats.textContent =
     `Score ${score} / ${levelOneScoreTarget} · Collisions ${collisionCount} / ${levelOneCollisionLimit} · Time ${formatClock(Math.max(0, Math.ceil(levelOneDuration - levelOneElapsed)))}`;
-  screen.setAttribute("aria-label", won ? "Level 1 completed" : "Level 1 failed");
+  transitionToState(won ? GAME_STATES.LEVEL_COMPLETED : GAME_STATES.GAME_OVER);
   retryLevelButton.focus();
   playLevelResultSound(won);
 }
 
 function startGame() {
+  eclipseElapsed = 0;
   elapsedSeconds = 0;
   levelOneElapsed = 0;
   score = 0;
   scoreDistance = 0;
   collisionCount = 0;
   collisionContacts.clear();
+  cargoCollisionCooldowns.clear();
   hudUpdateElapsed = 0;
+  for (const lane of [...conveyorLanes, ...levelTwoLanes]) {
+    lane.beltOffset = 0;
+    for (const item of lane.items) {
+      item.x = initialCargoPositions.get(item.id);
+      item.collisionCooldown = 0;
+      item.hitFlash = 0;
+      item.colliding = false;
+      item.warningLevel = 0;
+    }
+  }
   alignment = 50;
   secondaryAlignment = 50;
   activeRheostat = 0;
@@ -1128,25 +1202,13 @@ function startGame() {
   drone.y = 344;
   drone.angle = 0;
   updateHud();
-  playing = true;
   keys.clear();
-  menuOverlay.hidden = true;
-  gameHud.hidden = false;
-  gameSoundButton.hidden = false;
-  rheostatControl.hidden = false;
-  secondaryRheostatControl.hidden = selectedLevel !== "02";
-  levelObjectives.hidden = selectedLevel !== "01";
-  levelResult.hidden = true;
   tutorialPanel.hidden = selectedLevel !== "01";
   tutorialStep = 0;
   if (selectedLevel === "01") renderTutorialStep();
   updateLevelOneObjectives();
-  screen.setAttribute("aria-label", `Eclipse Rheostat gameplay, sector ${selectedLevel}`);
+  transitionToState(GAME_STATES.PLAYING);
   screen.focus();
-  if (soundEnabled) {
-    startBackgroundMusic();
-    syncConveyorSound();
-  }
   playUiTone(660);
 }
 
@@ -1194,6 +1256,10 @@ document.querySelectorAll("[data-level]").forEach((button) => {
 });
 
 launchLevelButton.addEventListener("click", startGame);
+pauseButton.addEventListener("click", pauseGame);
+resumeButton.addEventListener("click", resumeGame);
+pauseRestartButton.addEventListener("click", startGame);
+pauseMenuButton.addEventListener("click", returnToStart);
 tutorialNextButton.addEventListener("click", () => {
   if (tutorialStep === tutorialSteps.length - 1) {
     cargoCollisionCooldowns.clear();
@@ -1208,21 +1274,10 @@ tutorialSkipButton.addEventListener("click", () => {
   tutorialPanel.hidden = true;
 });
 retryLevelButton.addEventListener("click", () => {
-  levelResult.hidden = true;
   startGame();
 });
 resultMenuButton.addEventListener("click", () => {
-  stopBackgroundMusic();
-  stopConveyorSound();
-  levelResult.hidden = true;
-  menuOverlay.hidden = false;
-  gameHud.hidden = true;
-  gameSoundButton.hidden = true;
-  rheostatControl.hidden = true;
-  secondaryRheostatControl.hidden = true;
-  levelObjectives.hidden = true;
-  showMenuView("home", true);
-  screen.setAttribute("aria-label", "Eclipse Rheostat main menu");
+  returnToStart();
 });
 
 function drawScene(time) {
@@ -1408,7 +1463,7 @@ function wireRheostatControl(control, channel) {
 }
 
 function registerCollision(side) {
-  if (!playing || (selectedLevel === "01" && !tutorialPanel.hidden)) return;
+  if (gameState !== GAME_STATES.PLAYING || (selectedLevel === "01" && !tutorialPanel.hidden)) return;
   if (collisionContacts.has(side)) return;
 
   collisionContacts.add(side);
@@ -1464,7 +1519,7 @@ function updateCargoObjectCollisions(delta) {
         leader.hitFlash = Math.max(leader.hitFlash, 0.24);
 
         if (!cargoCollisionCooldowns.has(pairId)) {
-          if (playing) registerCollision(contactId);
+          if (gameState === GAME_STATES.PLAYING) registerCollision(contactId);
           cargoCollisionCooldowns.set(
             pairId,
             Math.max(follower.collisionCooldownDuration, leader.collisionCooldownDuration),
@@ -1490,16 +1545,22 @@ function updateCargoObjectCollisions(delta) {
 function update(time) {
   const delta = Math.min((time - lastFrame) / 1000, 0.05);
   lastFrame = time;
-  eclipseElapsed += delta;
-  if (playing) {
+  const worldFrozen =
+    gameState === GAME_STATES.PAUSED ||
+    gameState === GAME_STATES.LEVEL_COMPLETED ||
+    gameState === GAME_STATES.GAME_OVER;
+  if (!worldFrozen) {
+    eclipseElapsed += delta;
+    updateConveyorSpeed();
+    updateConveyorItems(delta);
+    updateCargoObjectCollisions(delta);
+  }
+  if (gameState === GAME_STATES.PLAYING) {
     elapsedSeconds += delta;
     if (selectedLevel === "01" && tutorialPanel.hidden) levelOneElapsed += delta;
   }
-  updateConveyorSpeed();
-  updateConveyorItems(delta);
-  updateCargoObjectCollisions(delta);
 
-  if (playing) {
+  if (gameState === GAME_STATES.PLAYING) {
     let dx = 0;
     let dy = 0;
     if (keys.has("ArrowLeft") || keys.has("a")) dx -= 1;
@@ -1578,19 +1639,15 @@ function update(time) {
 
 window.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
-    if (playing) {
-      playing = false;
-      gameSoundButton.hidden = true;
-      stopBackgroundMusic();
-      stopConveyorSound();
-      menuOverlay.hidden = false;
-      gameHud.hidden = true;
-      rheostatControl.hidden = true;
-      secondaryRheostatControl.hidden = true;
-      levelObjectives.hidden = true;
-      tutorialPanel.hidden = true;
-      showMenuView("home", true);
-      screen.setAttribute("aria-label", "Eclipse Rheostat main menu");
+    if (gameState === GAME_STATES.PLAYING) {
+      pauseGame();
+    } else if (gameState === GAME_STATES.PAUSED) {
+      resumeGame();
+    } else if (
+      gameState === GAME_STATES.LEVEL_COMPLETED ||
+      gameState === GAME_STATES.GAME_OVER
+    ) {
+      returnToStart();
     } else if (!instructionsPanel.hidden || !levelsPanel.hidden) {
       showMenuView("home", true);
     }
@@ -1600,7 +1657,12 @@ window.addEventListener("keydown", (event) => {
 
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   const controlKey = event.key.toLowerCase();
-  if (playing && key === "r") {
+  if (gameState === GAME_STATES.PLAYING && key === "p") {
+    event.preventDefault();
+    pauseGame();
+    return;
+  }
+  if (gameState === GAME_STATES.PLAYING && key === "r") {
     event.preventDefault();
     activeRheostat = selectedLevel === "02" ? 1 - activeRheostat : 0;
     (activeRheostat === 1 ? secondaryRheostatSlider : rheostatSlider).focus();
@@ -1612,7 +1674,7 @@ window.addEventListener("keydown", (event) => {
     : rheostatControl.contains(event.target)
       ? 0
       : -1;
-  if (playing && focusedRheostat !== -1) {
+  if (gameState === GAME_STATES.PLAYING && focusedRheostat !== -1) {
     const focusedAlignment = focusedRheostat === 1 ? secondaryAlignment : alignment;
     let adjustment = null;
     if (controlKey === "arrowleft" || controlKey === "arrowdown") adjustment = -1;
@@ -1629,7 +1691,7 @@ window.addEventListener("keydown", (event) => {
     return;
   }
 
-  if (playing && ["-", "_", "[", "+", "=", "]"].includes(key)) {
+  if (gameState === GAME_STATES.PLAYING && ["-", "_", "[", "+", "=", "]"].includes(key)) {
     event.preventDefault();
     const adjustment = ["-", "_", "["].includes(key) ? -5 : 5;
     const currentAlignment = activeRheostat === 1 ? secondaryAlignment : alignment;
@@ -1637,10 +1699,13 @@ window.addEventListener("keydown", (event) => {
     return;
   }
 
-  if (playing && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(key)) {
+  if (
+    gameState === GAME_STATES.PLAYING &&
+    ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(key)
+  ) {
     event.preventDefault();
   }
-  if (playing) keys.add(key);
+  if (gameState === GAME_STATES.PLAYING) keys.add(key);
 });
 
 window.addEventListener("keyup", (event) => {
