@@ -274,6 +274,7 @@ canvas {
   color: #f0c98e;
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
+  animation: rheostat-indicator-glow 2.6s ease-in-out infinite;
 }
 
 .rheostat-control__adjust {
@@ -347,6 +348,7 @@ canvas {
   border-radius: 50%;
   background: #28333c;
   box-shadow: 0 0 10px rgb(241 211 159 / 65%);
+  animation: rheostat-thumb-glow 2.2s ease-in-out infinite;
 }
 
 .rheostat-control__slider::-moz-range-thumb {
@@ -356,6 +358,7 @@ canvas {
   border-radius: 50%;
   background: #28333c;
   box-shadow: 0 0 10px rgb(241 211 159 / 65%);
+  animation: rheostat-thumb-glow 2.2s ease-in-out infinite;
 }
 
 .rheostat-control__ends {
@@ -396,6 +399,34 @@ canvas {
   color: #b7d1b3;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
+  animation: rheostat-indicator-glow 2.6s ease-in-out infinite;
+}
+
+@keyframes rheostat-indicator-glow {
+  0%, 100% {
+    text-shadow: 0 0 2px rgb(183 209 179 / 20%);
+  }
+  50% {
+    text-shadow: 0 0 8px rgb(215 225 169 / 65%);
+  }
+}
+
+@keyframes rheostat-thumb-glow {
+  0%, 100% {
+    box-shadow: 0 0 7px rgb(241 211 159 / 40%);
+  }
+  50% {
+    box-shadow: 0 0 13px rgb(241 211 159 / 85%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rheostat-control__heading output,
+  .rheostat-control__hint strong,
+  .rheostat-control__slider::-webkit-slider-thumb,
+  .rheostat-control__slider::-moz-range-thumb {
+    animation: none;
+  }
 }
 
 .rheostat-control__shortcuts {

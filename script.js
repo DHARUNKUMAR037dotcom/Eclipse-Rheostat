@@ -77,6 +77,7 @@ const conveyorLanes = [
     height: 31,
     direction: 1,
     gap: 64,
+    beltOffset: 0,
     items: [
       {
         id: "upper-crate",
@@ -118,6 +119,7 @@ const conveyorLanes = [
     height: 34,
     direction: -1,
     gap: 64,
+    beltOffset: 0,
     items: [
       {
         id: "lower-core",
@@ -336,8 +338,9 @@ function getLaneDirection(lane) {
   return lane.direction * getTideState().directionMultiplier;
 }
 
-function drawSolarShadow() {
+function drawSolarShadow(time) {
   const shadow = getEclipseShadowState();
+  const shadowIntensity = 0.94 + Math.sin(time * 0.0007) * 0.04;
   const penumbra = context.createLinearGradient(
     shadow.x - penumbraRadius,
     0,
@@ -345,10 +348,10 @@ function drawSolarShadow() {
     0,
   );
   penumbra.addColorStop(0, "rgba(46, 55, 87, 0)");
-  penumbra.addColorStop(0.18, "rgba(37, 46, 78, 0.08)");
-  penumbra.addColorStop(0.38, "rgba(29, 37, 68, 0.2)");
-  penumbra.addColorStop(0.62, "rgba(29, 37, 68, 0.2)");
-  penumbra.addColorStop(0.82, "rgba(37, 46, 78, 0.08)");
+  penumbra.addColorStop(0.18, `rgba(37, 46, 78, ${0.08 * shadowIntensity})`);
+  penumbra.addColorStop(0.38, `rgba(29, 37, 68, ${0.2 * shadowIntensity})`);
+  penumbra.addColorStop(0.62, `rgba(29, 37, 68, ${0.2 * shadowIntensity})`);
+  penumbra.addColorStop(0.82, `rgba(37, 46, 78, ${0.08 * shadowIntensity})`);
   penumbra.addColorStop(1, "rgba(46, 55, 87, 0)");
   context.fillStyle = penumbra;
   context.fillRect(0, 0, sceneWidth, sceneHeight);
@@ -360,9 +363,9 @@ function drawSolarShadow() {
     0,
   );
   umbra.addColorStop(0, "rgba(15, 19, 39, 0)");
-  umbra.addColorStop(0.25, "rgba(15, 19, 39, 0.28)");
-  umbra.addColorStop(0.5, "rgba(12, 16, 34, 0.46)");
-  umbra.addColorStop(0.75, "rgba(15, 19, 39, 0.28)");
+  umbra.addColorStop(0.25, `rgba(15, 19, 39, ${0.28 * shadowIntensity})`);
+  umbra.addColorStop(0.5, `rgba(12, 16, 34, ${0.46 * shadowIntensity})`);
+  umbra.addColorStop(0.75, `rgba(15, 19, 39, ${0.28 * shadowIntensity})`);
   umbra.addColorStop(1, "rgba(15, 19, 39, 0)");
   context.fillStyle = umbra;
   context.fillRect(0, 0, sceneWidth, sceneHeight);
@@ -609,13 +612,20 @@ function drawSupportMachinery(time) {
   roundedRect(405, 330, 150, 25, 4, "#181e2a", "#636c75", 1);
   for (let index = 0; index < 7; index += 1) {
     const x = 415 + index * 19;
-    roundedRect(x, 337, 10, 4, 1, index === 3 ? "#e5b57a" : "#82c5be");
+    const indicatorColor = index === 3 ? "#e5b57a" : "#82c5be";
+    const pulse = 0.78 + Math.sin(time * 0.003 + index * 0.7) * 0.22;
+    context.save();
+    context.globalAlpha = pulse;
+    context.shadowColor = indicatorColor;
+    context.shadowBlur = 3 + pulse * 5;
+    roundedRect(x, 337, 10, 4, 1, indicatorColor);
+    context.restore();
   }
   line(408, 363, 398, 378, "#777e83", 3);
   line(552, 363, 562, 378, "#777e83", 3);
 }
 
-function drawConveyor(x, y, conveyorWidth, height, time, offset, direction, laneSpeed) {
+function drawConveyor(x, y, conveyorWidth, height, offset, direction) {
   roundedRect(x - 12, y - 5, conveyorWidth + 24, height + 12, 7, "#272c35", "#71747a", 2);
   roundedRect(x, y, conveyorWidth, height, 4, "#101722", "#58636e", 1);
 
@@ -630,8 +640,8 @@ function drawConveyor(x, y, conveyorWidth, height, time, offset, direction, lane
   context.roundRect(x + 4, y + 4, conveyorWidth - 8, height - 8, 3);
   context.clip();
   const spacing = 34;
-  const progress = (time * 0.035 * (laneSpeed / 1.2) + offset) % spacing;
-  const scroll = direction > 0 ? progress : spacing - progress;
+  const progress = ((offset % spacing) + spacing) % spacing;
+  const scroll = progress;
   for (let stripeX = x - spacing + scroll; stripeX < x + conveyorWidth + spacing; stripeX += spacing) {
     const stripeDirection = direction > 0 ? 1 : -1;
     line(
@@ -653,18 +663,26 @@ function drawConveyor(x, y, conveyorWidth, height, time, offset, direction, lane
   }
   context.restore();
 
+  const rollerAngle = offset * 0.12;
   for (const rollerX of [x + 10, x + conveyorWidth - 10]) {
+    context.save();
+    context.translate(rollerX, y + height / 2);
+    context.rotate(rollerAngle);
     context.beginPath();
-    context.arc(rollerX, y + height / 2, 5, 0, Math.PI * 2);
+    context.arc(0, 0, 5, 0, Math.PI * 2);
     context.fillStyle = "#8b9296";
     context.fill();
+    line(-3, 0, 3, 0, "#343b45", 1);
+    line(0, -3, 0, 3, "#343b45", 1);
+    context.restore();
   }
   line(x + 12, y - 2, x + conveyorWidth - 12, y - 2, "rgba(176, 211, 197, 0.7)", 1);
 }
 
-function drawConveyorCargo(item, lane) {
-  const y = lane.y + (lane.height - item.height) / 2;
+function drawConveyorCargo(item, lane, time) {
+  const baseY = lane.y + (lane.height - item.height) / 2;
   const centerX = item.x + item.width / 2;
+  const y = baseY + Math.sin(time * 0.0035 + centerX * 0.018) * 0.8;
   const outline = item.hitFlash > 0 ? "#fff0c8" : "#ddbb85";
 
   context.save();
@@ -672,6 +690,9 @@ function drawConveyorCargo(item, lane) {
   context.ellipse(centerX, y + item.height, item.width * 0.48, 2.5, 0, 0, Math.PI * 2);
   context.fillStyle = "rgba(0, 0, 0, 0.38)";
   context.fill();
+  context.translate(centerX, y + item.height / 2);
+  context.rotate(Math.sin(time * 0.002 + centerX * 0.015) * 0.025);
+  context.translate(-centerX, -(y + item.height / 2));
 
   if (item.type === "crate") {
     roundedRect(item.x, y, item.width, item.height, 3, "#655541", outline, 1.2);
@@ -693,12 +714,19 @@ function drawCargoWarning(item, lane, time) {
   const centerX = item.x + item.width / 2;
   const centerY = lane.y - 11;
   const isCollision = item.warningLevel > 1;
-  const pulse = 0.78 + Math.sin(time / 130) * 0.22;
+  const pulse = 0.78 + Math.sin(time * 0.004) * 0.22;
 
   context.save();
+  const ringPulse = (time / 850) % 1;
+  context.globalAlpha = (1 - ringPulse) * 0.45;
+  context.beginPath();
+  context.arc(centerX, centerY, 8 + ringPulse * 8, 0, Math.PI * 2);
+  context.strokeStyle = isCollision ? "#ff725e" : "#f2bd61";
+  context.lineWidth = 1.5;
+  context.stroke();
   context.globalAlpha = pulse;
   context.shadowColor = isCollision ? "#ff725e" : "#f2bd61";
-  context.shadowBlur = isCollision ? 11 : 7;
+  context.shadowBlur = (isCollision ? 11 : 7) * pulse;
   context.beginPath();
   context.moveTo(centerX, centerY - 8);
   context.lineTo(centerX - 7, centerY + 5);
@@ -719,6 +747,7 @@ function updateConveyorItems(delta) {
   for (const lane of getActiveConveyorLanes()) {
     const direction = getLaneDirection(lane);
     const speedScale = getLaneSpeed(lane) / 1.2;
+    lane.beltOffset = (lane.beltOffset + direction * getLaneSpeed(lane) * delta * 35 / 1.2) % 34;
     for (const item of lane.items) {
       item.x += direction * getCargoSpeed(item) * speedScale * delta;
       item.collisionCooldown = Math.max(0, item.collisionCooldown - delta);
@@ -1212,17 +1241,15 @@ function drawScene(time) {
       lane.y,
       lane.width,
       lane.height,
-      time,
-      index * 17,
+      lane.beltOffset + index * 17,
       getLaneDirection(lane),
-      getLaneSpeed(lane),
     );
     for (const item of lane.items) {
-      drawConveyorCargo(item, lane);
+      drawConveyorCargo(item, lane, time);
     }
   }
   drawFloor();
-  drawSolarShadow();
+  drawSolarShadow(time);
   for (const lane of activeLanes) {
     for (const item of lane.items) drawCargoWarning(item, lane, time);
   }
