@@ -48,6 +48,7 @@ const objectiveScoreProgress = document.querySelector("#objective-score-progress
 const objectiveTime = document.querySelector("#objective-time");
 const objectiveCollisions = document.querySelector("#objective-collisions");
 const pauseButton = document.querySelector("#pause-button");
+const touchControls = document.querySelector("#touch-controls");
 const pauseOverlay = document.querySelector("#pause-overlay");
 const resumeButton = document.querySelector("#resume-button");
 const pauseRestartButton = document.querySelector("#pause-restart-button");
@@ -281,20 +282,16 @@ function createStars() {
 
 function resizeCanvas() {
   const bounds = screen.getBoundingClientRect();
-  const pixelRatio = window.devicePixelRatio || 1;
+  const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 
   width = bounds.width;
   height = bounds.height;
   canvas.width = Math.round(width * pixelRatio);
   canvas.height = Math.round(height * pixelRatio);
-  context.setTransform(
-    (pixelRatio * width) / sceneWidth,
-    0,
-    0,
-    (pixelRatio * height) / sceneHeight,
-    0,
-    0,
-  );
+  const scale = Math.min(canvas.width / sceneWidth, canvas.height / sceneHeight);
+  const offsetX = (canvas.width - sceneWidth * scale) / 2;
+  const offsetY = (canvas.height - sceneHeight * scale) / 2;
+  context.setTransform(scale, 0, 0, scale, offsetX, offsetY);
 }
 
 function roundedRect(x, y, w, h, radius, fill, stroke, lineWidth = 1) {
@@ -1083,6 +1080,7 @@ function transitionToState(nextState) {
   gameHud.hidden = !sessionActive;
   gameSoundButton.hidden = !sessionActive;
   pauseButton.hidden = nextState !== GAME_STATES.PLAYING;
+  touchControls.hidden = nextState !== GAME_STATES.PLAYING;
   pauseOverlay.hidden = nextState !== GAME_STATES.PAUSED;
   levelResult.hidden = !terminal;
   rheostatControl.hidden = !sessionActive;
@@ -1260,6 +1258,24 @@ pauseButton.addEventListener("click", pauseGame);
 resumeButton.addEventListener("click", resumeGame);
 pauseRestartButton.addEventListener("click", startGame);
 pauseMenuButton.addEventListener("click", returnToStart);
+touchControls.querySelectorAll("[data-move]").forEach((button) => {
+  const releaseMovement = (event) => {
+    keys.delete(button.dataset.move);
+    if (button.hasPointerCapture(event.pointerId)) {
+      button.releasePointerCapture(event.pointerId);
+    }
+  };
+
+  button.addEventListener("pointerdown", (event) => {
+    if (gameState !== GAME_STATES.PLAYING) return;
+    event.preventDefault();
+    button.setPointerCapture(event.pointerId);
+    keys.add(button.dataset.move);
+  });
+  button.addEventListener("pointerup", releaseMovement);
+  button.addEventListener("pointercancel", releaseMovement);
+  button.addEventListener("lostpointercapture", releaseMovement);
+});
 tutorialNextButton.addEventListener("click", () => {
   if (tutorialStep === tutorialSteps.length - 1) {
     cargoCollisionCooldowns.clear();

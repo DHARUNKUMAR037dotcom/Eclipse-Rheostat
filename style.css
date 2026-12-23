@@ -84,7 +84,7 @@ h1 {
   overflow: hidden;
   width: 100%;
   aspect-ratio: 16 / 9;
-  min-height: 260px;
+  min-height: 0;
   border: 1px solid rgb(191 177 157 / 24%);
   border-radius: 9px;
   background: #10121e;
@@ -278,6 +278,68 @@ canvas {
 
 .game-pause-button[hidden] {
   display: none;
+}
+
+.touch-controls {
+  position: absolute;
+  z-index: 5;
+  bottom: 12px;
+  left: 12px;
+  display: none;
+  grid-template: repeat(2, 36px) / repeat(3, 36px);
+  gap: 4px;
+  touch-action: none;
+}
+
+.touch-controls[hidden] {
+  display: none;
+}
+
+.touch-controls button {
+  display: grid;
+  min-width: 36px;
+  min-height: 36px;
+  place-items: center;
+  border: 1px solid rgb(197 188 167 / 42%);
+  border-radius: 7px;
+  background: rgb(12 16 26 / 78%);
+  color: #f0dfc3;
+  font: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.touch-controls button:active {
+  border-color: #e0b47c;
+  background: rgb(224 180 124 / 24%);
+}
+
+.touch-controls button:focus-visible {
+  outline: 2px solid #e0b47c;
+  outline-offset: 2px;
+}
+
+.touch-controls [data-move="ArrowUp"] {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.touch-controls [data-move="ArrowLeft"] {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.touch-controls [data-move="ArrowDown"] {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.touch-controls [data-move="ArrowRight"] {
+  grid-column: 3;
+  grid-row: 2;
 }
 
 .rheostat-control__eyebrow {
@@ -1039,7 +1101,7 @@ kbd {
   }
 
   .game__screen {
-    min-height: 220px;
+    min-height: 340px;
   }
 
   .game-hud {
@@ -1115,7 +1177,7 @@ kbd {
     top: 90px;
     right: 6px;
     width: calc(50% - 9px);
-    padding: 8px 10px 7px;
+    padding: 5px 6px;
   }
 
   .rheostat-control--secondary {
@@ -1171,12 +1233,9 @@ kbd {
     min-height: 22px;
   }
 
-  .rheostat-control {
-    padding: 5px 6px;
-  }
-
   .rheostat-control__eyebrow {
-    margin-bottom: 2px;
+    margin-bottom: 4px;
+    font-size: 0.47rem;
   }
 
   .rheostat-control__heading {
@@ -1185,21 +1244,7 @@ kbd {
 
   .rheostat-control__heading label,
   .rheostat-control__heading output {
-    font-size: 0.58rem;
-  }
-
-  .rheostat-control__shortcuts {
-    display: none;
-  }
-
-  .rheostat-control__eyebrow {
-    margin-bottom: 4px;
-    font-size: 0.47rem;
-  }
-
-  .rheostat-control__heading label,
-  .rheostat-control__heading output {
-    font-size: 0.68rem;
+    font-size: 0.62rem;
   }
 
   .rheostat-control__adjust {
@@ -1218,17 +1263,18 @@ kbd {
     height: 16px;
   }
 
-  .rheostat-control__shortcuts {
-    font-size: 0.49rem;
-  }
-
-  .rheostat-control__ends {
-    font-size: 0.45rem;
+  .rheostat-control__ends button {
+    font-size: 0.43rem;
   }
 
   .rheostat-control__hint {
-    margin-top: 5px;
-    font-size: 0.58rem;
+    gap: 2px 4px;
+    margin-top: 4px;
+    font-size: 0.5rem;
+  }
+
+  .rheostat-control__shortcuts {
+    display: none;
   }
 
   .game-hud__grid {
@@ -1304,6 +1350,13 @@ kbd {
     display: none;
   }
 
+  #instructions-panel .menu-panel__description {
+    display: block;
+    margin-top: 6px;
+    font-size: 0.64rem;
+    line-height: 1.35;
+  }
+
   .menu-actions {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
@@ -1356,5 +1409,129 @@ kbd {
 
   .key-hints {
     flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 380px) {
+  .rheostat-control,
+  .tutorial-guide {
+    top: 80px;
+  }
+
+  .rheostat-control__hint > span:nth-child(2),
+  .rheostat-control__hint > span:nth-child(3) {
+    display: none;
+  }
+
+  .rheostat-control {
+    padding: 3px 5px;
+  }
+
+  .rheostat-control__eyebrow {
+    margin-bottom: 2px;
+    font-size: 0.42rem;
+  }
+
+  .rheostat-control__heading label,
+  .rheostat-control__heading output {
+    font-size: 0.55rem;
+  }
+
+  .rheostat-control__adjust {
+    margin-top: 1px;
+  }
+
+  .rheostat-control__step {
+    height: 24px;
+    width: 24px;
+  }
+
+  .rheostat-control__slider {
+    height: 18px;
+  }
+
+  .rheostat-control__ends {
+    margin-top: 0;
+  }
+
+  .rheostat-control__ends button {
+    font-size: 0.38rem;
+  }
+
+  .rheostat-control__hint {
+    margin-top: 1px;
+    line-height: 1.1;
+  }
+
+  .tutorial-guide {
+    padding: 4px 5px;
+  }
+
+  .tutorial-guide__eyebrow {
+    margin-bottom: 2px;
+    font-size: 0.39rem;
+    letter-spacing: 0.08em;
+  }
+
+  .tutorial-guide__title {
+    font-size: 0.55rem;
+  }
+
+  .tutorial-guide__copy {
+    display: -webkit-box;
+    overflow: hidden;
+    margin: 2px 0 3px;
+    font-size: 0.46rem;
+    line-height: 1.15;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+
+  .tutorial-guide__actions {
+    gap: 3px;
+  }
+
+  .tutorial-guide__button,
+  .tutorial-guide__dismiss {
+    min-height: 20px;
+    font-size: 0.46rem;
+  }
+
+  .tutorial-guide__button {
+    padding: 3px 4px;
+  }
+
+  .tutorial-guide__dismiss {
+    padding: 3px 0;
+  }
+
+  .hud-metric {
+    min-height: 34px;
+    padding: 4px 5px;
+  }
+
+  .menu-panel {
+    padding: 9px 10px;
+  }
+
+  .menu-panel__title {
+    font-size: 1.05rem;
+  }
+}
+
+@media (max-width: 760px) {
+  .touch-controls:not([hidden]) {
+    display: grid;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
