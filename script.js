@@ -11,6 +11,8 @@ const playButton = document.querySelector("#play-button");
 const launchLevelButton = document.querySelector("#launch-level-button");
 const soundButton = document.querySelector("#sound-button");
 const soundState = document.querySelector("#sound-state");
+const gameSoundButton = document.querySelector("#game-sound-button");
+const gameSoundState = document.querySelector("#game-sound-state");
 const gameHud = document.querySelector("#game-hud");
 const hudLevel = document.querySelector("#hud-level");
 const hudScore = document.querySelector("#hud-score");
@@ -211,6 +213,18 @@ const drone = { x: 480, y: 344, radius: 11, speed: 220, angle: 0 };
 let playing = false;
 let soundEnabled = false;
 let audioContext = null;
+let masterGain = null;
+let musicGainNode = null;
+let musicOscillators = [];
+let musicTimer = null;
+let conveyorNoiseSource = null;
+let conveyorNoiseFilter = null;
+let conveyorNoiseGain = null;
+let conveyorHumOscillator = null;
+let conveyorHumGain = null;
+let musicNoteIndex = 0;
+let lastRheostatSoundTime = 0;
+let lastWarningSoundTime = 0;
 let selectedLevel = "01";
 let elapsedSeconds = 0;
 let score = 0;
@@ -795,22 +809,200 @@ function drawDrone() {
   context.restore();
 }
 
-function playUiTone(frequency = 520) {
-  if (!soundEnabled || !window.AudioContext) return;
+function ensureAudioContext() {
+  if (!window.AudioContext) return false;
+  if (!audioContext) {
+    audioContext = new window.AudioContext();
+    masterGain = audioContext.createGain();
+    masterGain.gain.value = 0;
+    masterGain.connect(audioContext.destination);
+  }
+  if (audioContext.state === "suspended") {
+    audioContext.resume().catch((error) => {
+      console.error("Could not resume audio playback.", error);
+    });
+  }
+  return true;
+}
 
-  if (!audioContext) audioContext = new window.AudioContext();
+function playTone(frequency, duration = 0.12, waveform = "sine", volume = 0.04, delay = 0) {
+  if (!soundEnabled || !ensureAudioContext()) return;
+
+  const startTime = audioContext.currentTime + delay;
   const oscillator = audioContext.createOscillator();
   const gain = audioContext.createGain();
-  const startTime = audioContext.currentTime;
-
-  oscillator.type = "sine";
+  oscillator.type = waveform;
   oscillator.frequency.setValueAtTime(frequency, startTime);
-  gain.gain.setValueAtTime(0.045, startTime);
-  gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.09);
+  gain.gain.setValueAtTime(volume, startTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
   oscillator.connect(gain);
-  gain.connect(audioContext.destination);
+  gain.connect(masterGain);
   oscillator.start(startTime);
-  oscillator.stop(startTime + 0.1);
+  oscillator.stop(startTime + duration + 0.02);
+}
+
+function playUiTone(frequency = 520) {
+  playTone(frequency, 0.09, "sine", 0.04);
+}
+
+function startBackgroundMusic() {
+  if (!soundEnabled || !ensureAudioContext() || musicTimer !== null) return;
+
+  musicGainNode = audioContext.createGain();
+  musicGainNode.gain.value = 0.018;
+  musicGainNode.connect(masterGain);
+
+  for (const frequency of [110, 164.81, 220]) {
+    const oscillator = audioContext.createOscillator();
+    oscillator.type = "sine";
+    oscillator.frequency.value = frequency;
+    oscillator.connect(musicGainNode);
+    oscillator.start();
+    musicOscillators.push(oscillator);
+  }
+
+  const melody = [440, 523.25, 659.25, 587.33, 392, 523.25];
+  musicTimer = window.setInterval(() => {
+    if (!soundEnabled) return;
+    playTone(melody[musicNoteIndex], 1.15, "sine", 0.014);
+    musicNoteIndex = (musicNoteIndex + 1) % melody.length;
+  }, 1850);
+}
+
+function stopBackgroundMusic() {
+  if (musicTimer !== null) {
+    window.clearInterval(musicTimer);
+    musicTimer = null;
+  }
+  for (const oscillator of musicOscillators) {
+    oscillator.stop();
+    oscillator.disconnect();
+  }
+  musicOscillators = [];
+  if (musicGainNode) {
+    musicGainNode.disconnect();
+    musicGainNode = null;
+  }
+}
+
+function startConveyorSound() {
+  if (conveyorNoiseSource) return;
+
+  const buffer = audioContext.createBuffer(1, audioContext.sampleRate * 2, audioContext.sampleRate);
+  const samples = buffer.getChannelData(0);
+  for (let index = 0; index < samples.length; index += 1) {
+    samples[index] = (Math.random() * 2 - 1) * 0.3;
+  }
+
+  conveyorNoiseSource = audioContext.createBufferSource();
+  conveyorNoiseSource.buffer = buffer;
+  conveyorNoiseSource.loop = true;
+  conveyorNoiseFilter = audioContext.createBiquadFilter();
+  conveyorNoiseFilter.type = "bandpass";
+  conveyorNoiseFilter.Q.value = 0.7;
+  conveyorNoiseGain = audioContext.createGain();
+  conveyorNoiseGain.gain.value = 0;
+  conveyorNoiseSource.connect(conveyorNoiseFilter);
+  conveyorNoiseFilter.connect(conveyorNoiseGain);
+  conveyorNoiseGain.connect(masterGain);
+  conveyorNoiseSource.start();
+
+  conveyorHumOscillator = audioContext.createOscillator();
+  conveyorHumOscillator.type = "triangle";
+  conveyorHumGain = audioContext.createGain();
+  conveyorHumGain.gain.value = 0;
+  conveyorHumOscillator.connect(conveyorHumGain);
+  conveyorHumGain.connect(masterGain);
+  conveyorHumOscillator.start();
+}
+
+function stopConveyorSound() {
+  if (conveyorNoiseSource) {
+    conveyorNoiseSource.stop();
+    conveyorNoiseSource.disconnect();
+    conveyorNoiseFilter.disconnect();
+    conveyorNoiseGain.disconnect();
+    conveyorNoiseSource = null;
+    conveyorNoiseFilter = null;
+    conveyorNoiseGain = null;
+  }
+  if (conveyorHumOscillator) {
+    conveyorHumOscillator.stop();
+    conveyorHumOscillator.disconnect();
+    conveyorHumGain.disconnect();
+    conveyorHumOscillator = null;
+    conveyorHumGain = null;
+  }
+}
+
+function syncConveyorSound() {
+  if (!soundEnabled || !playing) {
+    stopConveyorSound();
+    return;
+  }
+  if (!ensureAudioContext()) return;
+  startConveyorSound();
+
+  const lanes = getActiveConveyorLanes();
+  const averageSpeed = lanes.reduce((total, lane) => total + getLaneSpeed(lane), 0) / lanes.length;
+  const now = audioContext.currentTime;
+  conveyorNoiseFilter.frequency.setTargetAtTime(190 + averageSpeed * 105, now, 0.18);
+  conveyorNoiseGain.gain.setTargetAtTime(0.004 + Math.min(averageSpeed, 3) * 0.003, now, 0.18);
+  conveyorHumOscillator.frequency.setTargetAtTime(52 + averageSpeed * 24, now, 0.18);
+  conveyorHumGain.gain.setTargetAtTime(0.012, now, 0.18);
+}
+
+function playRheostatAdjustmentSound(value, channel) {
+  const now = performance.now() / 1000;
+  if (!soundEnabled || now - lastRheostatSoundTime < 0.075) return;
+  lastRheostatSoundTime = now;
+  playTone(310 + value * 2.8 + channel * 105, 0.055, "triangle", 0.024);
+}
+
+function playCollisionWarningSound(urgent) {
+  const now = performance.now() / 1000;
+  if (!playing || !soundEnabled || now - lastWarningSoundTime < 0.16) return;
+  lastWarningSoundTime = now;
+  playTone(urgent ? 880 : 660, urgent ? 0.18 : 0.11, "square", urgent ? 0.035 : 0.022);
+}
+
+function playCollisionSound() {
+  playTone(180, 0.2, "sawtooth", 0.055);
+  playTone(115, 0.28, "triangle", 0.035, 0.06);
+}
+
+function playLevelResultSound(won) {
+  const notes = won ? [523.25, 659.25, 783.99] : [392, 293.66, 196];
+  notes.forEach((note, index) => {
+    playTone(note, won ? 0.42 : 0.5, won ? "triangle" : "sawtooth", 0.05, index * 0.13);
+  });
+}
+
+function setSoundEnabled(enabled) {
+  soundEnabled = enabled;
+  soundButton.setAttribute("aria-pressed", String(soundEnabled));
+  soundButton.setAttribute("aria-label", soundEnabled ? "Mute sound" : "Enable sound");
+  soundState.textContent = soundEnabled ? "On" : "Off";
+  gameSoundButton.setAttribute("aria-pressed", String(soundEnabled));
+  gameSoundButton.setAttribute("aria-label", soundEnabled ? "Mute sound" : "Enable sound");
+  gameSoundState.textContent = soundEnabled ? "On" : "Off";
+
+  if (!soundEnabled) {
+    stopBackgroundMusic();
+    stopConveyorSound();
+    if (masterGain) masterGain.gain.setTargetAtTime(0, audioContext.currentTime, 0.025);
+    return;
+  }
+  if (!ensureAudioContext()) {
+    soundEnabled = false;
+    setSoundEnabled(false);
+    return;
+  }
+
+  masterGain.gain.setTargetAtTime(0.55, audioContext.currentTime, 0.03);
+  startBackgroundMusic();
+  syncConveyorSound();
+  playUiTone(560);
 }
 
 function showMenuView(view, moveFocus = false) {
@@ -865,6 +1057,9 @@ function finishLevelOne(won) {
   if (!playing || selectedLevel !== "01") return;
 
   playing = false;
+  gameSoundButton.hidden = true;
+  stopConveyorSound();
+  stopBackgroundMusic();
   keys.clear();
   tutorialPanel.hidden = true;
   gameHud.hidden = true;
@@ -884,7 +1079,7 @@ function finishLevelOne(won) {
     `Score ${score} / ${levelOneScoreTarget} · Collisions ${collisionCount} / ${levelOneCollisionLimit} · Time ${formatClock(Math.max(0, Math.ceil(levelOneDuration - levelOneElapsed)))}`;
   screen.setAttribute("aria-label", won ? "Level 1 completed" : "Level 1 failed");
   retryLevelButton.focus();
-  playUiTone(won ? 760 : 180);
+  playLevelResultSound(won);
 }
 
 function startGame() {
@@ -908,6 +1103,7 @@ function startGame() {
   keys.clear();
   menuOverlay.hidden = true;
   gameHud.hidden = false;
+  gameSoundButton.hidden = false;
   rheostatControl.hidden = false;
   secondaryRheostatControl.hidden = selectedLevel !== "02";
   levelObjectives.hidden = selectedLevel !== "01";
@@ -918,6 +1114,10 @@ function startGame() {
   updateLevelOneObjectives();
   screen.setAttribute("aria-label", `Eclipse Rheostat gameplay, sector ${selectedLevel}`);
   screen.focus();
+  if (soundEnabled) {
+    startBackgroundMusic();
+    syncConveyorSound();
+  }
   playUiTone(660);
 }
 
@@ -941,10 +1141,10 @@ wireRheostatControl(rheostatControl, 0);
 wireRheostatControl(secondaryRheostatControl, 1);
 
 soundButton.addEventListener("click", () => {
-  soundEnabled = !soundEnabled;
-  soundButton.setAttribute("aria-pressed", String(soundEnabled));
-  soundState.textContent = soundEnabled ? "On" : "Off";
-  if (soundEnabled) playUiTone(560);
+  setSoundEnabled(!soundEnabled);
+});
+gameSoundButton.addEventListener("click", () => {
+  setSoundEnabled(!soundEnabled);
 });
 
 document.querySelectorAll("[data-level]").forEach((button) => {
@@ -983,9 +1183,12 @@ retryLevelButton.addEventListener("click", () => {
   startGame();
 });
 resultMenuButton.addEventListener("click", () => {
+  stopBackgroundMusic();
+  stopConveyorSound();
   levelResult.hidden = true;
   menuOverlay.hidden = false;
   gameHud.hidden = true;
+  gameSoundButton.hidden = true;
   rheostatControl.hidden = true;
   secondaryRheostatControl.hidden = true;
   levelObjectives.hidden = true;
@@ -1139,11 +1342,16 @@ function updateRheostatReadout() {
 }
 
 function setRheostatAlignment(value, focusSlider = false, channel = activeRheostat) {
+  const previousAlignment = channel === 1 ? secondaryAlignment : alignment;
   if (channel === 1) secondaryAlignment = Math.max(0, Math.min(100, Math.round(value)));
   else alignment = Math.max(0, Math.min(100, Math.round(value)));
   updateConveyorSpeed();
   updateRheostatReadout();
   updateHud();
+  if ((channel === 1 ? secondaryAlignment : alignment) !== previousAlignment) {
+    playRheostatAdjustmentSound(channel === 1 ? secondaryAlignment : alignment, channel);
+  }
+  syncConveyorSound();
   if (focusSlider) (channel === 1 ? secondaryRheostatSlider : rheostatSlider).focus();
 }
 
@@ -1179,7 +1387,7 @@ function registerCollision(side) {
   collisionContacts.add(side);
   collisionCount += 1;
   updateHud();
-  playUiTone(220);
+  playCollisionSound();
 }
 
 function updateCargoObjectCollisions(delta) {
@@ -1190,6 +1398,7 @@ function updateCargoObjectCollisions(delta) {
   }
 
   for (const lane of getActiveConveyorLanes()) {
+    const previousWarningLevels = new Map(lane.items.map((item) => [item.id, item.warningLevel]));
     for (const item of lane.items) item.warningLevel = 0;
     if (lane.items.length < 2) continue;
 
@@ -1239,6 +1448,13 @@ function updateCargoObjectCollisions(delta) {
         follower.x -= getLaneDirection(lane) * correction;
       } else {
         collisionContacts.delete(contactId);
+      }
+    }
+
+    for (const item of lane.items) {
+      if (item.warningLevel > (previousWarningLevels.get(item.id) || 0)) {
+        playCollisionWarningSound(item.warningLevel > 1);
+        break;
       }
     }
   }
@@ -1324,6 +1540,7 @@ function update(time) {
     if (hudUpdateElapsed >= 0.1) {
       updateHud();
       updateRheostatReadout();
+      syncConveyorSound();
       hudUpdateElapsed = 0;
     }
   }
@@ -1336,6 +1553,9 @@ window.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
     if (playing) {
       playing = false;
+      gameSoundButton.hidden = true;
+      stopBackgroundMusic();
+      stopConveyorSound();
       menuOverlay.hidden = false;
       gameHud.hidden = true;
       rheostatControl.hidden = true;

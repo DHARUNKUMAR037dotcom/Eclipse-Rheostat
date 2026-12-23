@@ -209,6 +209,46 @@ canvas {
   left: 12px;
 }
 
+.game-sound-toggle {
+  position: absolute;
+  z-index: 5;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  min-height: 30px;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 9px;
+  border: 1px solid rgb(197 188 167 / 34%);
+  border-radius: 5px;
+  background: rgb(12 16 26 / 88%);
+  color: #c4c6ce;
+  font: inherit;
+  font-size: 0.65rem;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+
+.game-sound-toggle strong {
+  color: #d3aa76;
+  font-size: 0.61rem;
+  text-transform: uppercase;
+}
+
+.game-sound-toggle:hover {
+  border-color: #e0b47c;
+  color: #f0dfc3;
+}
+
+.game-sound-toggle:focus-visible {
+  outline: 2px solid #e0b47c;
+  outline-offset: 2px;
+}
+
+.game-sound-toggle[hidden] {
+  display: none;
+}
+
 .rheostat-control__eyebrow {
   margin: 0 0 6px;
   color: #a6a8b2;
@@ -1002,6 +1042,14 @@ kbd {
   .rheostat-control--secondary {
     right: auto;
     left: 6px;
+  }
+
+  .game-sound-toggle {
+    right: 6px;
+    bottom: 6px;
+    min-height: 25px;
+    padding: 3px 7px;
+    font-size: 0.58rem;
   }
 
   .tutorial-guide {
