@@ -204,6 +204,11 @@ canvas {
   display: none;
 }
 
+.rheostat-control--secondary {
+  right: auto;
+  left: 12px;
+}
+
 .rheostat-control__eyebrow {
   margin: 0 0 6px;
   color: #a6a8b2;
@@ -992,6 +997,11 @@ kbd {
     right: 6px;
     width: calc(50% - 9px);
     padding: 8px 10px 7px;
+  }
+
+  .rheostat-control--secondary {
+    right: auto;
+    left: 6px;
   }
 
   .tutorial-guide {

@@ -26,8 +26,14 @@ const rheostatSlider = document.querySelector("#rheostat-alignment");
 const rheostatAlignmentValue = document.querySelector("#rheostat-alignment-value");
 const rheostatShadowZone = document.querySelector("#rheostat-shadow-zone");
 const rheostatSpeed = document.querySelector("#rheostat-speed");
-const alignmentStepButtons = document.querySelectorAll("[data-alignment-step]");
-const alignmentPresetButtons = document.querySelectorAll("[data-alignment-value]");
+const rheostatPower = document.querySelector("#rheostat-power");
+const rheostatControlLabel = document.querySelector("#rheostat-control-label");
+const secondaryRheostatControl = document.querySelector("#rheostat-secondary-control");
+const secondaryRheostatSlider = document.querySelector("#rheostat-alignment-secondary");
+const secondaryRheostatAlignmentValue = document.querySelector("#rheostat-alignment-value-secondary");
+const secondaryRheostatShadowZone = document.querySelector("#rheostat-shadow-zone-secondary");
+const secondaryRheostatSpeed = document.querySelector("#rheostat-speed-secondary");
+const secondaryRheostatPower = document.querySelector("#rheostat-power-secondary");
 const tutorialPanel = document.querySelector("#tutorial-guide");
 const tutorialStepLabel = document.querySelector("#tutorial-step-label");
 const tutorialStepTitle = document.querySelector("#tutorial-step-title");
@@ -57,6 +63,7 @@ const levelOneScoreTarget = 250;
 const levelOneCollisionLimit = 3;
 const conveyorLanes = [
   {
+    controlIndex: 0,
     x: 202,
     y: 379,
     width: 556,
@@ -97,6 +104,7 @@ const conveyorLanes = [
     ],
   },
   {
+    controlIndex: 1,
     x: 152,
     y: 424,
     width: 656,
@@ -138,6 +146,40 @@ const conveyorLanes = [
   },
 ];
 
+function createCargoItem(id, x, width, height, speed, type, collisionRadius, knockback, cooldown) {
+  return {
+    id,
+    x,
+    width,
+    height,
+    speed,
+    type,
+    collisionRadius,
+    knockback,
+    collisionCooldownDuration: cooldown,
+    collisionCooldown: 0,
+    hitFlash: 0,
+    colliding: false,
+    warningLevel: 0,
+  };
+}
+
+const levelTwoLanes = conveyorLanes.map((lane, index) => ({
+  ...lane,
+  items: [
+    ...lane.items.map((item) => ({ ...item, id: `level-02-${item.id}` })),
+    ...(index === 0
+      ? [
+          createCargoItem("level-02-upper-core", 390, 21, 21, 42, "core", 14, 12, 0.65),
+          createCargoItem("level-02-upper-crate", 665, 27, 20, 22, "crate", 16, 18, 0.8),
+        ]
+      : [
+          createCargoItem("level-02-lower-crate", 382, 28, 20, 51, "crate", 17, 20, 0.85),
+          createCargoItem("level-02-lower-core", 700, 22, 23, 39, "core", 14, 13, 0.6),
+        ]),
+  ],
+}));
+
 const tutorialLanes = [conveyorLanes[0]];
 const tutorialSteps = [
   {
@@ -171,7 +213,10 @@ let scoreDistance = 0;
 let collisionCount = 0;
 let levelOneElapsed = 0;
 let conveyorSpeed = 1.2;
+let secondaryConveyorSpeed = 1.2;
 let alignment = 50;
+let secondaryAlignment = 50;
+let activeRheostat = 0;
 let eclipseElapsed = 0;
 let hudUpdateElapsed = 0;
 let tutorialStep = 0;
@@ -499,6 +544,31 @@ function drawBalcony(mirrored) {
   context.restore();
 }
 
+function drawLevelTwoBalconyStructures() {
+  for (const x of [224, 576]) {
+    const width = 160;
+    roundedRect(x, 347, width, 9, 2, "#333a46", "#a49b88", 1.5);
+    line(x + 4, 346, x + width - 4, 346, "#d0b184", 2);
+
+    for (let postX = x + 8; postX < x + width; postX += 16) {
+      line(postX, 333, postX, 346, "rgba(197, 197, 187, 0.72)", 1.5);
+    }
+    line(x + 4, 333, x + width - 4, 333, "#858c94", 2);
+
+    for (const supportX of [x + 14, x + width - 14]) {
+      line(supportX, 356, supportX, 376, "#858c94", 3);
+      line(supportX, 359, supportX + (supportX < x + width / 2 ? 18 : -18), 376, "#606975", 2);
+      roundedRect(supportX - 5, 374, 10, 4, 1, "#b08e62");
+    }
+
+    roundedRect(x + 52, 313, 56, 12, 3, "#292f3a", "#777d84", 1.5);
+    roundedRect(x + 59, 316, 42, 5, 2, "#131b27", "#9d8b6d", 1);
+    line(x + 60, 325, x + 49, 333, "#777e83", 2);
+    line(x + 100, 325, x + 111, 333, "#777e83", 2);
+    drawGear(x + 80, 305, 10, 0.2, "#a58b68");
+  }
+}
+
 function drawSupportMachinery(time) {
   for (const x of [72, 888]) {
     roundedRect(x - 25, 339, 50, 130, 5, "#272d39", "#636d78", 2);
@@ -520,7 +590,7 @@ function drawSupportMachinery(time) {
   line(552, 363, 562, 378, "#777e83", 3);
 }
 
-function drawConveyor(x, y, conveyorWidth, height, time, offset, direction) {
+function drawConveyor(x, y, conveyorWidth, height, time, offset, direction, laneSpeed) {
   roundedRect(x - 12, y - 5, conveyorWidth + 24, height + 12, 7, "#272c35", "#71747a", 2);
   roundedRect(x, y, conveyorWidth, height, 4, "#101722", "#58636e", 1);
 
@@ -535,7 +605,7 @@ function drawConveyor(x, y, conveyorWidth, height, time, offset, direction) {
   context.roundRect(x + 4, y + 4, conveyorWidth - 8, height - 8, 3);
   context.clip();
   const spacing = 34;
-  const progress = (time * 0.035 * (conveyorSpeed / 1.2) + offset) % spacing;
+  const progress = (time * 0.035 * (laneSpeed / 1.2) + offset) % spacing;
   const scroll = direction > 0 ? progress : spacing - progress;
   for (let stripeX = x - spacing + scroll; stripeX < x + conveyorWidth + spacing; stripeX += spacing) {
     const stripeDirection = direction > 0 ? 1 : -1;
@@ -621,10 +691,9 @@ function drawCargoWarning(item, lane, time) {
 }
 
 function updateConveyorItems(delta) {
-  const speedScale = conveyorSpeed / 1.2;
-
   for (const lane of getActiveConveyorLanes()) {
     const direction = getLaneDirection(lane);
+    const speedScale = getLaneSpeed(lane) / 1.2;
     for (const item of lane.items) {
       item.x += direction * item.speed * speedScale * delta;
       item.collisionCooldown = Math.max(0, item.collisionCooldown - delta);
@@ -754,7 +823,8 @@ function showMenuView(view, moveFocus = false) {
 }
 
 function getActiveConveyorLanes() {
-  return selectedLevel === "01" ? tutorialLanes : conveyorLanes;
+  if (selectedLevel === "01") return tutorialLanes;
+  return selectedLevel === "02" ? levelTwoLanes : conveyorLanes;
 }
 
 function renderTutorialStep() {
@@ -788,6 +858,7 @@ function finishLevelOne(won) {
   tutorialPanel.hidden = true;
   gameHud.hidden = true;
   rheostatControl.hidden = true;
+  secondaryRheostatControl.hidden = true;
   levelObjectives.hidden = true;
   levelResult.hidden = false;
   levelResult.classList.toggle("level-result--success", won);
@@ -814,6 +885,8 @@ function startGame() {
   collisionContacts.clear();
   hudUpdateElapsed = 0;
   alignment = 50;
+  secondaryAlignment = 50;
+  activeRheostat = 0;
   updateConveyorSpeed();
   updateRheostatReadout();
   drone.x = 480;
@@ -825,6 +898,7 @@ function startGame() {
   menuOverlay.hidden = true;
   gameHud.hidden = false;
   rheostatControl.hidden = false;
+  secondaryRheostatControl.hidden = selectedLevel !== "02";
   levelObjectives.hidden = selectedLevel !== "01";
   levelResult.hidden = true;
   tutorialPanel.hidden = selectedLevel !== "01";
@@ -852,21 +926,8 @@ document.querySelectorAll("[data-menu-back]").forEach((button) => {
   });
 });
 
-rheostatSlider.addEventListener("input", () => {
-  setRheostatAlignment(Number(rheostatSlider.value));
-});
-
-alignmentStepButtons.forEach((button) => {
-  button.addEventListener("click", () => {
-    setRheostatAlignment(alignment + Number(button.dataset.alignmentStep), true);
-  });
-});
-
-alignmentPresetButtons.forEach((button) => {
-  button.addEventListener("click", () => {
-    setRheostatAlignment(Number(button.dataset.alignmentValue), true);
-  });
-});
+wireRheostatControl(rheostatControl, 0);
+wireRheostatControl(secondaryRheostatControl, 1);
 
 soundButton.addEventListener("click", () => {
   soundEnabled = !soundEnabled;
@@ -915,6 +976,7 @@ resultMenuButton.addEventListener("click", () => {
   menuOverlay.hidden = false;
   gameHud.hidden = true;
   rheostatControl.hidden = true;
+  secondaryRheostatControl.hidden = true;
   levelObjectives.hidden = true;
   showMenuView("home", true);
   screen.setAttribute("aria-label", "Eclipse Rheostat main menu");
@@ -926,11 +988,21 @@ function drawScene(time) {
   drawDome();
   drawBalcony(false);
   drawBalcony(true);
+  if (selectedLevel === "02") drawLevelTwoBalconyStructures();
   drawSupportMachinery(time);
   const activeLanes = getActiveConveyorLanes();
   for (let index = 0; index < activeLanes.length; index += 1) {
     const lane = activeLanes[index];
-    drawConveyor(lane.x, lane.y, lane.width, lane.height, time, index * 17, getLaneDirection(lane));
+    drawConveyor(
+      lane.x,
+      lane.y,
+      lane.width,
+      lane.height,
+      time,
+      index * 17,
+      getLaneDirection(lane),
+      getLaneSpeed(lane),
+    );
     for (const item of lane.items) {
       drawConveyorCargo(item, lane);
     }
@@ -950,29 +1022,64 @@ function updateHud() {
     : totalSeconds;
   const shadow = getEclipseShadowState();
   const tide = getTideState();
-  const rheostatPower = Math.round((66 + alignment * 0.32) * shadow.efficiency);
+  const powerValue = selectedLevel === "02"
+    ? Math.round((getRheostatPower(alignment) + getRheostatPower(secondaryAlignment)) / 2)
+    : getRheostatPower(alignment);
 
   hudLevel.textContent = selectedLevel;
   hudScore.textContent = String(score).padStart(6, "0");
   hudTimer.textContent = formatClock(timerValue);
   hudTimer.setAttribute("datetime", `PT${timerValue}S`);
-  hudSpeed.textContent = `${conveyorSpeed.toFixed(1)} m/s`;
+  hudSpeed.textContent = selectedLevel === "02"
+    ? `${conveyorSpeed.toFixed(1)}|${secondaryConveyorSpeed.toFixed(1)}m/s`
+    : `${conveyorSpeed.toFixed(1)} m/s`;
+  hudSpeed.title = selectedLevel === "02" ? "Upper / lower conveyor speeds" : "";
+  hudSpeed.setAttribute(
+    "aria-label",
+    selectedLevel === "02"
+      ? `Upper lane ${conveyorSpeed.toFixed(1)} meters per second; lower lane ${secondaryConveyorSpeed.toFixed(1)} meters per second`
+      : `${conveyorSpeed.toFixed(1)} meters per second`,
+  );
   hudCollisions.textContent = String(collisionCount).padStart(2, "0");
   hudTide.textContent = tide.name;
-  hudPower.textContent = `${rheostatPower}%`;
-  hudPowerFill.style.width = `${rheostatPower}%`;
-  hudPowerTrack.setAttribute("aria-valuenow", String(rheostatPower));
+  hudPower.textContent = `${powerValue}%`;
+  hudPowerFill.style.width = `${powerValue}%`;
+  hudPowerTrack.setAttribute("aria-valuenow", String(powerValue));
   if (selectedLevel === "01") updateLevelOneObjectives();
+}
+
+function getRheostatPower(value) {
+  return Math.round((66 + value * 0.32) * getEclipseShadowState().efficiency);
 }
 
 function updateConveyorSpeed() {
   const levelBaseSpeed = 1.2 + (Number(selectedLevel) - 1) * 0.25;
-  const alignmentFactor = 0.2 + (alignment / 100) * 1.6;
-  conveyorSpeed = levelBaseSpeed * alignmentFactor * getEclipseShadowState().efficiency;
+  const shadowEfficiency = getEclipseShadowState().efficiency;
+  const speedForAlignment = (value) =>
+    levelBaseSpeed * (0.2 + (value / 100) * 1.6) * shadowEfficiency;
+  conveyorSpeed = speedForAlignment(alignment);
+  secondaryConveyorSpeed = selectedLevel === "02"
+    ? speedForAlignment(secondaryAlignment)
+    : conveyorSpeed;
+}
+
+function getLaneSpeed(lane) {
+  return selectedLevel === "02" && lane.controlIndex === 1
+    ? secondaryConveyorSpeed
+    : conveyorSpeed;
 }
 
 function updateRheostatReadout() {
   const shadow = getEclipseShadowState();
+  const primaryPower = getRheostatPower(alignment);
+  const secondaryPower = getRheostatPower(secondaryAlignment);
+  rheostatControlLabel.textContent = selectedLevel === "02"
+    ? "UPPER LANE · RHEOSTAT A"
+    : "LIGHT / SHADOW CONTROL";
+  rheostatControl.setAttribute(
+    "aria-label",
+    selectedLevel === "02" ? "Upper conveyor rheostat control" : "Umbra-penumbra rheostat control",
+  );
   rheostatAlignmentValue.textContent = `${alignment}%`;
   rheostatShadowZone.textContent = shadow.zone;
   rheostatSlider.value = String(alignment);
@@ -981,17 +1088,56 @@ function updateRheostatReadout() {
     `${alignment}% ${alignment < 34 ? "umbra" : alignment > 66 ? "penumbra" : "transition"} alignment`,
   );
   rheostatSpeed.textContent = `${conveyorSpeed.toFixed(1)} m/s`;
-  alignmentPresetButtons.forEach((button) => {
+  rheostatPower.textContent = `${primaryPower}%`;
+  rheostatControl.querySelectorAll("[data-alignment-value]").forEach((button) => {
     button.setAttribute("aria-pressed", String(Number(button.dataset.alignmentValue) === alignment));
+  });
+  secondaryRheostatAlignmentValue.textContent = `${secondaryAlignment}%`;
+  secondaryRheostatSlider.value = String(secondaryAlignment);
+  secondaryRheostatSlider.setAttribute(
+    "aria-valuetext",
+    `${secondaryAlignment}% ${secondaryAlignment < 34 ? "umbra" : secondaryAlignment > 66 ? "penumbra" : "transition"} alignment`,
+  );
+  secondaryRheostatShadowZone.textContent = shadow.zone;
+  secondaryRheostatSpeed.textContent = `${secondaryConveyorSpeed.toFixed(1)} m/s`;
+  secondaryRheostatPower.textContent = `${secondaryPower}%`;
+  secondaryRheostatControl.querySelectorAll("[data-alignment-value]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(Number(button.dataset.alignmentValue) === secondaryAlignment));
   });
 }
 
-function setRheostatAlignment(value, focusSlider = false) {
-  alignment = Math.max(0, Math.min(100, Math.round(value)));
+function setRheostatAlignment(value, focusSlider = false, channel = activeRheostat) {
+  if (channel === 1) secondaryAlignment = Math.max(0, Math.min(100, Math.round(value)));
+  else alignment = Math.max(0, Math.min(100, Math.round(value)));
   updateConveyorSpeed();
   updateRheostatReadout();
   updateHud();
-  if (focusSlider) rheostatSlider.focus();
+  if (focusSlider) (channel === 1 ? secondaryRheostatSlider : rheostatSlider).focus();
+}
+
+function wireRheostatControl(control, channel) {
+  const slider = control.querySelector('input[type="range"]');
+  control.addEventListener("focusin", () => {
+    activeRheostat = channel;
+  });
+  slider.addEventListener("input", () => {
+    setRheostatAlignment(Number(slider.value), false, channel);
+  });
+  control.querySelectorAll("[data-alignment-step]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const currentAlignment = channel === 1 ? secondaryAlignment : alignment;
+      setRheostatAlignment(
+        currentAlignment + Number(button.dataset.alignmentStep),
+        true,
+        channel,
+      );
+    });
+  });
+  control.querySelectorAll("[data-alignment-value]").forEach((button) => {
+    button.addEventListener("click", () => {
+      setRheostatAlignment(Number(button.dataset.alignmentValue), true, channel);
+    });
+  });
 }
 
 function registerCollision(side) {
@@ -1018,7 +1164,7 @@ function updateCargoObjectCollisions(delta) {
     const orderedItems = lane.items
       .slice()
       .sort((first, second) => getCargoProgress(lane, first) - getCargoProgress(lane, second));
-    const speedScale = conveyorSpeed / 1.2;
+    const speedScale = getLaneSpeed(lane) / 1.2;
 
     for (let index = 0; index < orderedItems.length; index += 1) {
       const follower = orderedItems[index];
@@ -1161,6 +1307,7 @@ window.addEventListener("keydown", (event) => {
       menuOverlay.hidden = false;
       gameHud.hidden = true;
       rheostatControl.hidden = true;
+      secondaryRheostatControl.hidden = true;
       levelObjectives.hidden = true;
       tutorialPanel.hidden = true;
       showMenuView("home", true);
@@ -1174,32 +1321,40 @@ window.addEventListener("keydown", (event) => {
 
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   const controlKey = event.key.toLowerCase();
-  if (playing && rheostatControl.contains(event.target)) {
+  if (playing && key === "r") {
+    event.preventDefault();
+    activeRheostat = selectedLevel === "02" ? 1 - activeRheostat : 0;
+    (activeRheostat === 1 ? secondaryRheostatSlider : rheostatSlider).focus();
+    return;
+  }
+
+  const focusedRheostat = secondaryRheostatControl.contains(event.target)
+    ? 1
+    : rheostatControl.contains(event.target)
+      ? 0
+      : -1;
+  if (playing && focusedRheostat !== -1) {
+    const focusedAlignment = focusedRheostat === 1 ? secondaryAlignment : alignment;
     let adjustment = null;
     if (controlKey === "arrowleft" || controlKey === "arrowdown") adjustment = -1;
     else if (controlKey === "arrowright" || controlKey === "arrowup") adjustment = 1;
     else if (controlKey === "pagedown" || key === "-" || key === "_") adjustment = -5;
     else if (controlKey === "pageup" || key === "+" || key === "=") adjustment = 5;
-    else if (controlKey === "home") adjustment = -alignment;
-    else if (controlKey === "end") adjustment = 100 - alignment;
+    else if (controlKey === "home") adjustment = -focusedAlignment;
+    else if (controlKey === "end") adjustment = 100 - focusedAlignment;
 
     if (adjustment !== null) {
       event.preventDefault();
-      setRheostatAlignment(alignment + adjustment);
+      setRheostatAlignment(focusedAlignment + adjustment, false, focusedRheostat);
     }
-    return;
-  }
-
-  if (playing && key === "r") {
-    event.preventDefault();
-    rheostatSlider.focus();
     return;
   }
 
   if (playing && ["-", "_", "[", "+", "=", "]"].includes(key)) {
     event.preventDefault();
     const adjustment = ["-", "_", "["].includes(key) ? -5 : 5;
-    setRheostatAlignment(alignment + adjustment);
+    const currentAlignment = activeRheostat === 1 ? secondaryAlignment : alignment;
+    setRheostatAlignment(currentAlignment + adjustment, false, activeRheostat);
     return;
   }
 
