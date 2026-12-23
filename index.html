@@ -26,6 +26,51 @@
           Your browser does not support the HTML canvas.
         </canvas>
 
+        <aside class="game-hud" id="game-hud" aria-label="Game telemetry" hidden>
+          <dl class="game-hud__grid">
+            <div class="hud-metric">
+              <dt>Level</dt>
+              <dd id="hud-level">01</dd>
+            </div>
+            <div class="hud-metric">
+              <dt>Score</dt>
+              <dd id="hud-score">000000</dd>
+            </div>
+            <div class="hud-metric">
+              <dt>Timer</dt>
+              <dd><time id="hud-timer" datetime="PT0S">00:00</time></dd>
+            </div>
+            <div class="hud-metric">
+              <dt>Conveyor speed</dt>
+              <dd id="hud-speed">1.2 m/s</dd>
+            </div>
+            <div class="hud-metric">
+              <dt>Collisions</dt>
+              <dd id="hud-collisions" title="Contacts with the observatory perimeter">00</dd>
+            </div>
+            <div class="hud-metric">
+              <dt>Tide direction</dt>
+              <dd id="hud-tide">Inbound</dd>
+            </div>
+            <div class="hud-metric hud-metric--power">
+              <dt>Rheostat power</dt>
+              <dd>
+                <span id="hud-power">82%</span>
+                <span
+                  class="hud-power__track"
+                  role="progressbar"
+                  aria-label="Rheostat power"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  aria-valuenow="82"
+                >
+                  <span id="hud-power-fill"></span>
+                </span>
+              </dd>
+            </div>
+          </dl>
+        </aside>
+
         <div class="menu-overlay" id="menu-overlay">
           <section class="menu-panel" id="menu-home" aria-labelledby="menu-heading">
             <p class="menu-panel__eyebrow"><span></span> Mission control online</p>
@@ -63,7 +108,7 @@
             <p class="menu-panel__eyebrow"><span></span> Flight manual</p>
             <h2 class="menu-panel__title" id="instructions-heading" tabindex="-1">How to play</h2>
             <p class="menu-panel__description">
-              Pilot the inspection drone through the observatory while the eclipse passes overhead.
+              Pilot the drone through the observatory. Score builds as you travel; perimeter impacts count as collisions.
             </p>
             <div class="instruction-list">
               <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Move the drone</span></div>

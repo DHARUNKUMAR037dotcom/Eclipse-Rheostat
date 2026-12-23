@@ -11,15 +11,32 @@ const playButton = document.querySelector("#play-button");
 const launchLevelButton = document.querySelector("#launch-level-button");
 const soundButton = document.querySelector("#sound-button");
 const soundState = document.querySelector("#sound-state");
+const gameHud = document.querySelector("#game-hud");
+const hudLevel = document.querySelector("#hud-level");
+const hudScore = document.querySelector("#hud-score");
+const hudTimer = document.querySelector("#hud-timer");
+const hudSpeed = document.querySelector("#hud-speed");
+const hudCollisions = document.querySelector("#hud-collisions");
+const hudTide = document.querySelector("#hud-tide");
+const hudPower = document.querySelector("#hud-power");
+const hudPowerFill = document.querySelector("#hud-power-fill");
+const hudPowerTrack = document.querySelector(".hud-power__track");
 const sceneWidth = 960;
 const sceneHeight = 540;
 
 const keys = new Set();
+const collisionContacts = new Set();
 const drone = { x: 480, y: 344, speed: 220, angle: 0 };
 let playing = false;
 let soundEnabled = false;
 let audioContext = null;
 let selectedLevel = "01";
+let elapsedSeconds = 0;
+let score = 0;
+let scoreDistance = 0;
+let collisionCount = 0;
+let conveyorSpeed = 1.2;
+let hudUpdateElapsed = 0;
 let width = 0;
 let height = 0;
 let lastFrame = 0;
@@ -319,7 +336,7 @@ function drawConveyor(x, y, conveyorWidth, height, time, offset) {
   context.roundRect(x + 4, y + 4, conveyorWidth - 8, height - 8, 3);
   context.clip();
   const spacing = 34;
-  const scroll = (time * 0.035 + offset) % spacing;
+  const scroll = (time * 0.035 * (conveyorSpeed / 1.2) + offset) % spacing;
   for (let stripeX = x - spacing + scroll; stripeX < x + conveyorWidth + spacing; stripeX += spacing) {
     line(stripeX, y + 5, stripeX + 13, y + height - 5, "rgba(164, 174, 181, 0.38)", 2);
     line(stripeX + 17, y + 5, stripeX + 30, y + height - 5, "rgba(91, 187, 176, 0.2)", 1);
@@ -399,18 +416,6 @@ function drawDrone() {
   context.restore();
 }
 
-function drawHud() {
-  context.font = "11px 'Segoe UI', sans-serif";
-  context.letterSpacing = "1.5px";
-  context.fillStyle = "rgba(222, 220, 207, 0.76)";
-  context.fillText("LUNAR DOME  /  OBSERVATION DECK", 26, 32);
-  context.textAlign = "right";
-  context.fillStyle = "rgba(221, 175, 125, 0.82)";
-  context.fillText(`SECTOR ${selectedLevel}  •  TOTALITY 00:04:18`, 934, 32);
-  context.textAlign = "left";
-  context.letterSpacing = "0px";
-}
-
 function playUiTone(frequency = 520) {
   if (!soundEnabled || !window.AudioContext) return;
 
@@ -450,9 +455,21 @@ function showMenuView(view, moveFocus = false) {
 }
 
 function startGame() {
+  elapsedSeconds = 0;
+  score = 0;
+  scoreDistance = 0;
+  collisionCount = 0;
+  collisionContacts.clear();
+  hudUpdateElapsed = 0;
+  conveyorSpeed = 1.2 + (Number(selectedLevel) - 1) * 0.25;
+  drone.x = 480;
+  drone.y = 344;
+  drone.angle = 0;
+  updateHud();
   playing = true;
   keys.clear();
   menuOverlay.hidden = true;
+  gameHud.hidden = false;
   screen.setAttribute("aria-label", `Eclipse Rheostat gameplay, sector ${selectedLevel}`);
   screen.focus();
   playUiTone(660);
@@ -484,6 +501,7 @@ soundButton.addEventListener("click", () => {
 document.querySelectorAll("[data-level]").forEach((button) => {
   button.addEventListener("click", () => {
     selectedLevel = button.dataset.level;
+    conveyorSpeed = 1.2 + (Number(selectedLevel) - 1) * 0.25;
     document.querySelectorAll("[data-level]").forEach((option) => {
       const selected = option === button;
       option.classList.toggle("is-selected", selected);
@@ -491,6 +509,7 @@ document.querySelectorAll("[data-level]").forEach((button) => {
       option.querySelector(".level-option__marker").textContent = selected ? "●" : "○";
     });
     launchLevelButton.textContent = `Launch sector ${selectedLevel}`;
+    updateHud();
     playUiTone(480);
   });
 });
@@ -508,31 +527,99 @@ function drawScene(time) {
   drawConveyor(152, 424, 656, 34, time, 17);
   drawFloor();
   drawDrone();
-  drawHud();
+}
+
+function updateHud() {
+  const totalSeconds = Math.floor(elapsedSeconds);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  const rheostatPower = Math.round(82 + Math.sin(elapsedSeconds * 0.45) * 7);
+
+  hudLevel.textContent = selectedLevel;
+  hudScore.textContent = String(score).padStart(6, "0");
+  hudTimer.textContent = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+  hudTimer.setAttribute("datetime", `PT${totalSeconds}S`);
+  hudSpeed.textContent = `${conveyorSpeed.toFixed(1)} m/s`;
+  hudCollisions.textContent = String(collisionCount).padStart(2, "0");
+  hudTide.textContent = Math.floor(elapsedSeconds / 12) % 2 === 0 ? "Inbound" : "Outbound";
+  hudPower.textContent = `${rheostatPower}%`;
+  hudPowerFill.style.width = `${rheostatPower}%`;
+  hudPowerTrack.setAttribute("aria-valuenow", String(rheostatPower));
+}
+
+function registerCollision(side) {
+  if (collisionContacts.has(side)) return;
+
+  collisionContacts.add(side);
+  collisionCount += 1;
+  updateHud();
+  playUiTone(220);
 }
 
 function update(time) {
   const delta = Math.min((time - lastFrame) / 1000, 0.05);
   lastFrame = time;
 
-  let dx = 0;
-  let dy = 0;
   if (playing) {
+    elapsedSeconds += delta;
+    let dx = 0;
+    let dy = 0;
     if (keys.has("ArrowLeft") || keys.has("a")) dx -= 1;
     if (keys.has("ArrowRight") || keys.has("d")) dx += 1;
     if (keys.has("ArrowUp") || keys.has("w")) dy -= 1;
     if (keys.has("ArrowDown") || keys.has("s")) dy += 1;
+
+    if (dx !== 0 || dy !== 0) {
+      const length = Math.hypot(dx, dy);
+      const moveX = (dx / length) * drone.speed * delta;
+      const moveY = (dy / length) * drone.speed * delta;
+      const nextX = drone.x + moveX;
+      const nextY = drone.y + moveY;
+      const previousX = drone.x;
+      const previousY = drone.y;
+
+      if (nextX < 28) {
+        drone.x = 28;
+        registerCollision("left");
+      } else if (nextX > sceneWidth - 28) {
+        drone.x = sceneWidth - 28;
+        registerCollision("right");
+      } else {
+        drone.x = nextX;
+      }
+
+      if (nextY < 65) {
+        drone.y = 65;
+        registerCollision("top");
+      } else if (nextY > sceneHeight - 32) {
+        drone.y = sceneHeight - 32;
+        registerCollision("bottom");
+      } else {
+        drone.y = nextY;
+      }
+
+      if (moveX > 0) collisionContacts.delete("left");
+      if (moveX < 0) collisionContacts.delete("right");
+      if (moveY > 0) collisionContacts.delete("top");
+      if (moveY < 0) collisionContacts.delete("bottom");
+
+      const distance = Math.hypot(drone.x - previousX, drone.y - previousY);
+      scoreDistance += distance;
+      const earnedPoints = Math.floor(scoreDistance / 16);
+      if (earnedPoints > 0) {
+        score += earnedPoints;
+        scoreDistance -= earnedPoints * 16;
+      }
+      drone.angle = Math.atan2(dy, dx);
+    }
+
+    hudUpdateElapsed += delta;
+    if (hudUpdateElapsed >= 0.1) {
+      updateHud();
+      hudUpdateElapsed = 0;
+    }
   }
 
-  if (dx !== 0 || dy !== 0) {
-    const length = Math.hypot(dx, dy);
-    drone.x += (dx / length) * drone.speed * delta;
-    drone.y += (dy / length) * drone.speed * delta;
-    drone.angle = Math.atan2(dy, dx);
-  }
-
-  drone.x = Math.max(28, Math.min(sceneWidth - 28, drone.x));
-  drone.y = Math.max(65, Math.min(sceneHeight - 32, drone.y));
   drawScene(time);
   window.requestAnimationFrame(update);
 }
@@ -542,6 +629,7 @@ window.addEventListener("keydown", (event) => {
     if (playing) {
       playing = false;
       menuOverlay.hidden = false;
+      gameHud.hidden = true;
       showMenuView("home", true);
       screen.setAttribute("aria-label", "Eclipse Rheostat main menu");
     } else if (!instructionsPanel.hidden || !levelsPanel.hidden) {
