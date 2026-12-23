@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#080b18" />
+    <title>Eclipse Rheostat</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="script.js" defer></script>
+  </head>
+  <body>
+    <main class="game">
+      <header class="game__header">
+        <div>
+          <p class="eyebrow">A small 2D canvas experiment</p>
+          <h1>Eclipse Rheostat</h1>
+        </div>
+        <p class="game__status"><span class="status-dot"></span> Systems online</p>
+      </header>
+
+      <section class="game__screen" aria-label="Game area">
+        <canvas
+          id="game-canvas"
+          aria-label="A starfield. Move the glowing ship with the arrow keys or W, A, S, and D."
+        >
+          Your browser does not support the HTML canvas.
+        </canvas>
+      </section>
+
+      <footer class="game__footer">
+        <p>Move the ship</p>
+        <div class="key-hints" aria-label="Movement controls">
+          <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>
+          <span>or</span>
+          <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd>
+        </div>
+      </footer>
+    </main>
+  </body>
+</html>
