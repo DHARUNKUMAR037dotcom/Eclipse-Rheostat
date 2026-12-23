@@ -131,6 +131,22 @@
           </p>
         </aside>
 
+        <aside
+          class="tutorial-guide"
+          id="tutorial-guide"
+          aria-labelledby="tutorial-step-title"
+          aria-live="polite"
+          hidden
+        >
+          <p class="tutorial-guide__eyebrow" id="tutorial-step-label">LESSON 1 / 3 · CONTROLS</p>
+          <h2 class="tutorial-guide__title" id="tutorial-step-title">Align the rheostat</h2>
+          <p class="tutorial-guide__copy" id="tutorial-step-copy"></p>
+          <div class="tutorial-guide__actions">
+            <button class="tutorial-guide__button" id="tutorial-next" type="button">Next tip</button>
+            <button class="tutorial-guide__dismiss" id="tutorial-skip" type="button">Hide guide</button>
+          </div>
+        </aside>
+
         <div class="menu-overlay" id="menu-overlay">
           <section class="menu-panel" id="menu-home" aria-labelledby="menu-heading">
             <p class="menu-panel__eyebrow"><span></span> Mission control online</p>
@@ -168,7 +184,7 @@
             <p class="menu-panel__eyebrow"><span></span> Flight manual</p>
             <h2 class="menu-panel__title" id="instructions-heading" tabindex="-1">How to play</h2>
             <p class="menu-panel__description">
-              Pilot the drone through the observatory. Score builds as you travel; cargo and perimeter impacts count as collisions. Amber warnings show when cargo is closing in. A passing penumbra gradually reduces output, and the umbra dims it further. Conveyor current reverses every 12 seconds as the tide switches between flood and ebb. Press R to select the rheostat, use arrow keys to tune, or click and drag the slider. Plus/minus buttons adjust in steps.
+              Level 1 is a guided room with one conveyor and the shared rheostat. Score builds as you travel; cargo and perimeter impacts count as collisions. Amber warnings show when cargo is closing in. A passing penumbra gradually reduces output, and the umbra dims it further. Conveyor current reverses every 12 seconds as the tide switches between flood and ebb. Press R to select the rheostat, use arrow keys to tune, or click and drag the slider. Plus/minus buttons adjust in steps.
             </p>
             <div class="instruction-list">
               <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Move the drone</span></div>
@@ -193,7 +209,7 @@
             <div class="level-list" role="group" aria-label="Available sectors">
               <button class="level-option is-selected" type="button" data-level="01" aria-pressed="true">
                 <span class="level-option__number">01</span>
-                <span class="level-option__copy"><strong>Eclipse Approach</strong><small>Observation deck</small></span>
+                <span class="level-option__copy"><strong>Rheostat Training</strong><small>Tutorial room · one conveyor</small></span>
                 <span class="level-option__marker" aria-hidden="true">●</span>
               </button>
               <button class="level-option" type="button" data-level="02" aria-pressed="false">

@@ -290,6 +290,89 @@ canvas {
   font-size: 0.56rem;
 }
 
+.tutorial-guide {
+  position: absolute;
+  z-index: 4;
+  top: 82px;
+  left: 12px;
+  width: min(270px, calc(100% - 24px));
+  padding: 12px 14px 10px;
+  border: 1px solid rgb(197 188 167 / 32%);
+  border-radius: 7px;
+  background: rgb(12 16 26 / 91%);
+  box-shadow: 0 8px 26px rgb(0 0 0 / 28%), inset 0 1px rgb(255 255 255 / 5%);
+  backdrop-filter: blur(12px);
+}
+
+.tutorial-guide[hidden] {
+  display: none;
+}
+
+.tutorial-guide__eyebrow {
+  margin: 0 0 5px;
+  color: #d3aa76;
+  font-size: 0.53rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.tutorial-guide__title {
+  margin: 0;
+  color: #f0dfc3;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.tutorial-guide__copy {
+  margin: 6px 0 10px;
+  color: #c4c6ce;
+  font-size: 0.68rem;
+  line-height: 1.45;
+}
+
+.tutorial-guide__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.tutorial-guide__button,
+.tutorial-guide__dismiss {
+  min-height: 27px;
+  border: 0;
+  font: inherit;
+  font-size: 0.64rem;
+  cursor: pointer;
+}
+
+.tutorial-guide__button {
+  padding: 5px 10px;
+  border-radius: 4px;
+  background: #d3aa76;
+  color: #171923;
+  font-weight: 700;
+}
+
+.tutorial-guide__button:hover {
+  background: #e6c18f;
+}
+
+.tutorial-guide__dismiss {
+  padding: 4px 0;
+  background: transparent;
+  color: #a6a8b2;
+}
+
+.tutorial-guide__dismiss:hover {
+  color: #f0dfc3;
+}
+
+.tutorial-guide__button:focus-visible,
+.tutorial-guide__dismiss:focus-visible {
+  outline: 2px solid #e0b47c;
+  outline-offset: 2px;
+}
+
 .game-hud__grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -708,8 +791,69 @@ kbd {
   .rheostat-control {
     top: 90px;
     right: 6px;
-    width: min(248px, calc(100% - 12px));
+    width: calc(50% - 9px);
     padding: 8px 10px 7px;
+  }
+
+  .tutorial-guide {
+    top: 90px;
+    bottom: auto;
+    left: 6px;
+    width: calc(50% - 9px);
+    padding: 5px 7px;
+  }
+
+  .tutorial-guide__eyebrow {
+    margin-bottom: 2px;
+  }
+
+  .tutorial-guide__copy {
+    margin: 3px 0 5px;
+    font-size: 0.52rem;
+    line-height: 1.2;
+  }
+
+  .tutorial-guide__title {
+    font-size: 0.65rem;
+  }
+
+  .tutorial-guide__actions {
+    gap: 7px;
+  }
+
+  .tutorial-guide__button,
+  .tutorial-guide__dismiss {
+    font-size: 0.54rem;
+  }
+
+  .tutorial-guide__button {
+    min-height: 22px;
+    padding: 3px 6px;
+  }
+
+  .tutorial-guide__dismiss {
+    min-height: 22px;
+  }
+
+  .rheostat-control {
+    padding: 5px 6px;
+  }
+
+  .rheostat-control__eyebrow {
+    margin-bottom: 2px;
+  }
+
+  .rheostat-control__heading {
+    gap: 3px;
+  }
+
+  .rheostat-control__heading label,
+  .rheostat-control__heading output {
+    font-size: 0.58rem;
+  }
+
+  .rheostat-control__shortcuts {
+    display: none;
   }
 
   .rheostat-control__eyebrow {

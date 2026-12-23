@@ -28,6 +28,12 @@ const rheostatShadowZone = document.querySelector("#rheostat-shadow-zone");
 const rheostatSpeed = document.querySelector("#rheostat-speed");
 const alignmentStepButtons = document.querySelectorAll("[data-alignment-step]");
 const alignmentPresetButtons = document.querySelectorAll("[data-alignment-value]");
+const tutorialPanel = document.querySelector("#tutorial-guide");
+const tutorialStepLabel = document.querySelector("#tutorial-step-label");
+const tutorialStepTitle = document.querySelector("#tutorial-step-title");
+const tutorialStepCopy = document.querySelector("#tutorial-step-copy");
+const tutorialNextButton = document.querySelector("#tutorial-next");
+const tutorialSkipButton = document.querySelector("#tutorial-skip");
 const sceneWidth = 960;
 const sceneHeight = 540;
 const eclipseCycleDuration = 36;
@@ -117,6 +123,25 @@ const conveyorLanes = [
   },
 ];
 
+const tutorialLanes = [conveyorLanes[0]];
+const tutorialSteps = [
+  {
+    label: "LESSON 1 / 3 · CONTROLS",
+    title: "Align the rheostat",
+    copy: "Press R, then use ←/→, +/- or the slider to tune. Watch belt speed and power change.",
+  },
+  {
+    label: "LESSON 2 / 3 · CARGO",
+    title: "Watch the warning lights",
+    copy: "One belt carries two cargo types. Amber ! means a collision is near. Move toward UMBRA to slow the current.",
+  },
+  {
+    label: "LESSON 3 / 3 · SAFE FLIGHT",
+    title: "Avoid collisions",
+    copy: "When warned, slow the belt and steer clear with WASD or arrows. Avoid cargo and observatory edges.",
+  },
+];
+
 const keys = new Set();
 const collisionContacts = new Set();
 const cargoCollisionCooldowns = new Map();
@@ -133,6 +158,7 @@ let conveyorSpeed = 1.2;
 let alignment = 50;
 let eclipseElapsed = 0;
 let hudUpdateElapsed = 0;
+let tutorialStep = 0;
 let width = 0;
 let height = 0;
 let lastFrame = 0;
@@ -581,7 +607,7 @@ function drawCargoWarning(item, lane, time) {
 function updateConveyorItems(delta) {
   const speedScale = conveyorSpeed / 1.2;
 
-  for (const lane of conveyorLanes) {
+  for (const lane of getActiveConveyorLanes()) {
     const direction = getLaneDirection(lane);
     for (const item of lane.items) {
       item.x += direction * item.speed * speedScale * delta;
@@ -711,6 +737,19 @@ function showMenuView(view, moveFocus = false) {
   }
 }
 
+function getActiveConveyorLanes() {
+  return selectedLevel === "01" ? tutorialLanes : conveyorLanes;
+}
+
+function renderTutorialStep() {
+  const step = tutorialSteps[tutorialStep];
+  tutorialStepLabel.textContent = step.label;
+  tutorialStepTitle.textContent = step.title;
+  tutorialStepCopy.textContent = step.copy;
+  tutorialNextButton.textContent =
+    tutorialStep === tutorialSteps.length - 1 ? "Start run" : "Next tip";
+}
+
 function startGame() {
   elapsedSeconds = 0;
   score = 0;
@@ -730,6 +769,9 @@ function startGame() {
   menuOverlay.hidden = true;
   gameHud.hidden = false;
   rheostatControl.hidden = false;
+  tutorialPanel.hidden = selectedLevel !== "01";
+  tutorialStep = 0;
+  if (selectedLevel === "01") renderTutorialStep();
   screen.setAttribute("aria-label", `Eclipse Rheostat gameplay, sector ${selectedLevel}`);
   screen.focus();
   playUiTone(660);
@@ -792,6 +834,17 @@ document.querySelectorAll("[data-level]").forEach((button) => {
 });
 
 launchLevelButton.addEventListener("click", startGame);
+tutorialNextButton.addEventListener("click", () => {
+  if (tutorialStep === tutorialSteps.length - 1) {
+    tutorialPanel.hidden = true;
+    return;
+  }
+  tutorialStep += 1;
+  renderTutorialStep();
+});
+tutorialSkipButton.addEventListener("click", () => {
+  tutorialPanel.hidden = true;
+});
 
 function drawScene(time) {
   context.clearRect(0, 0, sceneWidth, sceneHeight);
@@ -800,8 +853,9 @@ function drawScene(time) {
   drawBalcony(false);
   drawBalcony(true);
   drawSupportMachinery(time);
-  for (let index = 0; index < conveyorLanes.length; index += 1) {
-    const lane = conveyorLanes[index];
+  const activeLanes = getActiveConveyorLanes();
+  for (let index = 0; index < activeLanes.length; index += 1) {
+    const lane = activeLanes[index];
     drawConveyor(lane.x, lane.y, lane.width, lane.height, time, index * 17, getLaneDirection(lane));
     for (const item of lane.items) {
       drawConveyorCargo(item, lane);
@@ -809,7 +863,7 @@ function drawScene(time) {
   }
   drawFloor();
   drawSolarShadow();
-  for (const lane of conveyorLanes) {
+  for (const lane of activeLanes) {
     for (const item of lane.items) drawCargoWarning(item, lane, time);
   }
   drawDrone();
@@ -880,7 +934,7 @@ function updateCargoObjectCollisions(delta) {
     else cargoCollisionCooldowns.set(pairId, remaining);
   }
 
-  for (const lane of conveyorLanes) {
+  for (const lane of getActiveConveyorLanes()) {
     for (const item of lane.items) item.warningLevel = 0;
     if (lane.items.length < 2) continue;
 
@@ -1015,6 +1069,7 @@ window.addEventListener("keydown", (event) => {
       menuOverlay.hidden = false;
       gameHud.hidden = true;
       rheostatControl.hidden = true;
+      tutorialPanel.hidden = true;
       showMenuView("home", true);
       screen.setAttribute("aria-label", "Eclipse Rheostat main menu");
     } else if (!instructionsPanel.hidden || !levelsPanel.hidden) {
