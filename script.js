@@ -58,6 +58,11 @@ const eclipseCycleDuration = 36;
 const penumbraRadius = 230;
 const umbraRadius = 70;
 const tidePhaseDuration = 12;
+const levelTwoEclipseCycleDuration = 18;
+const levelTwoTidePhaseDuration = 6;
+const levelTwoFlowCycleDuration = 8;
+const levelTwoFlowSwing = 0.25;
+const levelTwoCargoSpeedFactor = 1.2;
 const levelOneDuration = 60;
 const levelOneScoreTarget = 250;
 const levelOneCollisionLimit = 3;
@@ -283,7 +288,10 @@ function line(x1, y1, x2, y2, color, lineWidth = 1) {
 }
 
 function getEclipseShadowState() {
-  const cyclePosition = (eclipseElapsed % eclipseCycleDuration) / eclipseCycleDuration;
+  const cycleDuration = selectedLevel === "02"
+    ? levelTwoEclipseCycleDuration
+    : eclipseCycleDuration;
+  const cyclePosition = (eclipseElapsed % cycleDuration) / cycleDuration;
   const travelDistance = sceneWidth + penumbraRadius * 2;
   const shadowX = -penumbraRadius + cyclePosition * travelDistance;
   const distanceFromRheostat = Math.abs(shadowX - sceneWidth / 2);
@@ -300,7 +308,10 @@ function getEclipseShadowState() {
 }
 
 function getTideState() {
-  const isFlood = Math.floor(elapsedSeconds / tidePhaseDuration) % 2 === 0;
+  const phaseDuration = selectedLevel === "02"
+    ? levelTwoTidePhaseDuration
+    : tidePhaseDuration;
+  const isFlood = Math.floor(elapsedSeconds / phaseDuration) % 2 === 0;
   return {
     name: isFlood ? "Flood" : "Ebb",
     directionMultiplier: isFlood ? 1 : -1,
@@ -695,7 +706,7 @@ function updateConveyorItems(delta) {
     const direction = getLaneDirection(lane);
     const speedScale = getLaneSpeed(lane) / 1.2;
     for (const item of lane.items) {
-      item.x += direction * item.speed * speedScale * delta;
+      item.x += direction * getCargoSpeed(item) * speedScale * delta;
       item.collisionCooldown = Math.max(0, item.collisionCooldown - delta);
       item.hitFlash = Math.max(0, item.hitFlash - delta);
     }
@@ -1025,19 +1036,25 @@ function updateHud() {
   const powerValue = selectedLevel === "02"
     ? Math.round((getRheostatPower(alignment) + getRheostatPower(secondaryAlignment)) / 2)
     : getRheostatPower(alignment);
+  const upperLaneSpeed = selectedLevel === "02"
+    ? getLaneSpeed(levelTwoLanes[0])
+    : conveyorSpeed;
+  const lowerLaneSpeed = selectedLevel === "02"
+    ? getLaneSpeed(levelTwoLanes[1])
+    : conveyorSpeed;
 
   hudLevel.textContent = selectedLevel;
   hudScore.textContent = String(score).padStart(6, "0");
   hudTimer.textContent = formatClock(timerValue);
   hudTimer.setAttribute("datetime", `PT${timerValue}S`);
   hudSpeed.textContent = selectedLevel === "02"
-    ? `${conveyorSpeed.toFixed(1)}|${secondaryConveyorSpeed.toFixed(1)}m/s`
+    ? `${upperLaneSpeed.toFixed(1)}|${lowerLaneSpeed.toFixed(1)}m/s`
     : `${conveyorSpeed.toFixed(1)} m/s`;
   hudSpeed.title = selectedLevel === "02" ? "Upper / lower conveyor speeds" : "";
   hudSpeed.setAttribute(
     "aria-label",
     selectedLevel === "02"
-      ? `Upper lane ${conveyorSpeed.toFixed(1)} meters per second; lower lane ${secondaryConveyorSpeed.toFixed(1)} meters per second`
+      ? `Upper lane ${upperLaneSpeed.toFixed(1)} meters per second; lower lane ${lowerLaneSpeed.toFixed(1)} meters per second`
       : `${conveyorSpeed.toFixed(1)} meters per second`,
   );
   hudCollisions.textContent = String(collisionCount).padStart(2, "0");
@@ -1064,9 +1081,18 @@ function updateConveyorSpeed() {
 }
 
 function getLaneSpeed(lane) {
-  return selectedLevel === "02" && lane.controlIndex === 1
+  const rheostatSpeed = selectedLevel === "02" && lane.controlIndex === 1
     ? secondaryConveyorSpeed
     : conveyorSpeed;
+  if (selectedLevel !== "02") return rheostatSpeed;
+
+  const lanePhase = lane.controlIndex === 1 ? Math.PI : 0;
+  const cyclePhase = (elapsedSeconds / levelTwoFlowCycleDuration) * Math.PI * 2 + lanePhase;
+  return rheostatSpeed * (1 + Math.sin(cyclePhase) * levelTwoFlowSwing);
+}
+
+function getCargoSpeed(item) {
+  return item.speed * (selectedLevel === "02" ? levelTwoCargoSpeedFactor : 1);
 }
 
 function updateRheostatReadout() {
@@ -1087,7 +1113,13 @@ function updateRheostatReadout() {
     "aria-valuetext",
     `${alignment}% ${alignment < 34 ? "umbra" : alignment > 66 ? "penumbra" : "transition"} alignment`,
   );
-  rheostatSpeed.textContent = `${conveyorSpeed.toFixed(1)} m/s`;
+  const upperLaneSpeed = selectedLevel === "02"
+    ? getLaneSpeed(levelTwoLanes[0])
+    : conveyorSpeed;
+  const lowerLaneSpeed = selectedLevel === "02"
+    ? getLaneSpeed(levelTwoLanes[1])
+    : conveyorSpeed;
+  rheostatSpeed.textContent = `${upperLaneSpeed.toFixed(1)} m/s`;
   rheostatPower.textContent = `${primaryPower}%`;
   rheostatControl.querySelectorAll("[data-alignment-value]").forEach((button) => {
     button.setAttribute("aria-pressed", String(Number(button.dataset.alignmentValue) === alignment));
@@ -1099,7 +1131,7 @@ function updateRheostatReadout() {
     `${secondaryAlignment}% ${secondaryAlignment < 34 ? "umbra" : secondaryAlignment > 66 ? "penumbra" : "transition"} alignment`,
   );
   secondaryRheostatShadowZone.textContent = shadow.zone;
-  secondaryRheostatSpeed.textContent = `${secondaryConveyorSpeed.toFixed(1)} m/s`;
+  secondaryRheostatSpeed.textContent = `${lowerLaneSpeed.toFixed(1)} m/s`;
   secondaryRheostatPower.textContent = `${secondaryPower}%`;
   secondaryRheostatControl.querySelectorAll("[data-alignment-value]").forEach((button) => {
     button.setAttribute("aria-pressed", String(Number(button.dataset.alignmentValue) === secondaryAlignment));
@@ -1177,7 +1209,7 @@ function updateCargoObjectCollisions(delta) {
         follower.collisionRadius + leader.collisionRadius - (follower.width + leader.width) / 2,
       );
       const colliding = gap <= collisionPadding;
-      const closingSpeed = (follower.speed - leader.speed) * speedScale;
+      const closingSpeed = (getCargoSpeed(follower) - getCargoSpeed(leader)) * speedScale;
       const timeToCollision = closingSpeed > 0
         ? Math.max(0, gap - collisionPadding) / closingSpeed
         : Infinity;
