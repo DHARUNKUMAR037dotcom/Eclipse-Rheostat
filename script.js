@@ -23,6 +23,32 @@ const hudPowerFill = document.querySelector("#hud-power-fill");
 const hudPowerTrack = document.querySelector(".hud-power__track");
 const sceneWidth = 960;
 const sceneHeight = 540;
+const conveyorLanes = [
+  {
+    x: 202,
+    y: 379,
+    width: 556,
+    height: 31,
+    direction: 1,
+    gap: 104,
+    items: [
+      { x: 250, width: 26, height: 19, speed: 27, type: "crate" },
+      { x: 525, width: 22, height: 21, speed: 27, type: "core" },
+    ],
+  },
+  {
+    x: 152,
+    y: 424,
+    width: 656,
+    height: 34,
+    direction: -1,
+    gap: 104,
+    items: [
+      { x: 228, width: 22, height: 23, speed: 46, type: "core" },
+      { x: 558, width: 29, height: 20, speed: 46, type: "crate" },
+    ],
+  },
+];
 
 const keys = new Set();
 const collisionContacts = new Set();
@@ -321,7 +347,7 @@ function drawSupportMachinery(time) {
   line(552, 363, 562, 378, "#777e83", 3);
 }
 
-function drawConveyor(x, y, conveyorWidth, height, time, offset) {
+function drawConveyor(x, y, conveyorWidth, height, time, offset, direction) {
   roundedRect(x - 12, y - 5, conveyorWidth + 24, height + 12, 7, "#272c35", "#71747a", 2);
   roundedRect(x, y, conveyorWidth, height, 4, "#101722", "#58636e", 1);
 
@@ -336,10 +362,26 @@ function drawConveyor(x, y, conveyorWidth, height, time, offset) {
   context.roundRect(x + 4, y + 4, conveyorWidth - 8, height - 8, 3);
   context.clip();
   const spacing = 34;
-  const scroll = (time * 0.035 * (conveyorSpeed / 1.2) + offset) % spacing;
+  const progress = (time * 0.035 * (conveyorSpeed / 1.2) + offset) % spacing;
+  const scroll = direction > 0 ? progress : spacing - progress;
   for (let stripeX = x - spacing + scroll; stripeX < x + conveyorWidth + spacing; stripeX += spacing) {
-    line(stripeX, y + 5, stripeX + 13, y + height - 5, "rgba(164, 174, 181, 0.38)", 2);
-    line(stripeX + 17, y + 5, stripeX + 30, y + height - 5, "rgba(91, 187, 176, 0.2)", 1);
+    const stripeDirection = direction > 0 ? 1 : -1;
+    line(
+      stripeX,
+      y + 5,
+      stripeX + stripeDirection * 13,
+      y + height - 5,
+      "rgba(164, 174, 181, 0.38)",
+      2,
+    );
+    line(
+      stripeX + stripeDirection * 17,
+      y + 5,
+      stripeX + stripeDirection * 30,
+      y + height - 5,
+      "rgba(91, 187, 176, 0.2)",
+      1,
+    );
   }
   context.restore();
 
@@ -350,6 +392,51 @@ function drawConveyor(x, y, conveyorWidth, height, time, offset) {
     context.fill();
   }
   line(x + 12, y - 2, x + conveyorWidth - 12, y - 2, "rgba(176, 211, 197, 0.7)", 1);
+}
+
+function drawConveyorCargo(item, lane) {
+  const y = lane.y + (lane.height - item.height) / 2;
+  const centerX = item.x + item.width / 2;
+
+  context.save();
+  context.beginPath();
+  context.ellipse(centerX, y + item.height, item.width * 0.48, 2.5, 0, 0, Math.PI * 2);
+  context.fillStyle = "rgba(0, 0, 0, 0.38)";
+  context.fill();
+
+  if (item.type === "crate") {
+    roundedRect(item.x, y, item.width, item.height, 3, "#655541", "#ddbb85", 1.2);
+    roundedRect(item.x + 4, y + 3, item.width - 8, item.height - 6, 2, "#857051", "#ae9267", 1);
+    line(item.x + 3, y + 5, item.x + item.width - 3, y + 5, "rgba(238, 210, 162, 0.8)", 1);
+    line(centerX, y + 6, centerX, y + item.height - 4, "rgba(37, 39, 43, 0.65)", 1);
+  } else {
+    roundedRect(item.x, y + 1, item.width, item.height - 2, 6, "#29494c", "#9accc0", 1.2);
+    roundedRect(item.x + 3, y + 4, item.width - 6, item.height - 8, 4, "#3e7472", "#79b7ab", 1);
+    roundedRect(centerX - 2, y + 5, 4, item.height - 10, 2, "#e5bd7d");
+    line(item.x + 5, y + 2, item.x + item.width - 5, y + 2, "rgba(221, 240, 218, 0.8)", 1);
+  }
+  context.restore();
+}
+
+function updateConveyorItems(delta) {
+  const speedScale = conveyorSpeed / 1.2;
+
+  for (const lane of conveyorLanes) {
+    for (const item of lane.items) {
+      item.x += lane.direction * item.speed * speedScale * delta;
+    }
+
+    for (const item of lane.items) {
+      const others = lane.items.filter((other) => other !== item);
+      if (lane.direction > 0 && item.x + item.width > lane.x + lane.width - 4) {
+        const trailingItem = Math.min(...others.map((other) => other.x));
+        item.x = trailingItem - item.width - lane.gap;
+      } else if (lane.direction < 0 && item.x < lane.x + 4) {
+        const trailingItem = Math.max(...others.map((other) => other.x + other.width));
+        item.x = trailingItem + lane.gap;
+      }
+    }
+  }
 }
 
 function drawFloor() {
@@ -523,8 +610,13 @@ function drawScene(time) {
   drawBalcony(false);
   drawBalcony(true);
   drawSupportMachinery(time);
-  drawConveyor(202, 379, 556, 31, time, 0);
-  drawConveyor(152, 424, 656, 34, time, 17);
+  for (let index = 0; index < conveyorLanes.length; index += 1) {
+    const lane = conveyorLanes[index];
+    drawConveyor(lane.x, lane.y, lane.width, lane.height, time, index * 17, lane.direction);
+    for (const item of lane.items) {
+      drawConveyorCargo(item, lane);
+    }
+  }
   drawFloor();
   drawDrone();
 }
@@ -559,6 +651,7 @@ function registerCollision(side) {
 function update(time) {
   const delta = Math.min((time - lastFrame) / 1000, 0.05);
   lastFrame = time;
+  updateConveyorItems(delta);
 
   if (playing) {
     elapsedSeconds += delta;
