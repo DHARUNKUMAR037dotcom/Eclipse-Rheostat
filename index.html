@@ -18,13 +18,95 @@
         <p class="game__status"><span class="status-dot"></span> Dome active</p>
       </header>
 
-      <section class="game__screen" aria-label="Observatory dome environment">
+      <section class="game__screen" aria-label="Eclipse Rheostat main menu" tabindex="0">
         <canvas
           id="game-canvas"
           aria-label="A lunar observatory beneath an eclipse. Move the inspection drone with the arrow keys or W, A, S, and D."
         >
           Your browser does not support the HTML canvas.
         </canvas>
+
+        <div class="menu-overlay" id="menu-overlay">
+          <section class="menu-panel" id="menu-home" aria-labelledby="menu-heading">
+            <p class="menu-panel__eyebrow"><span></span> Mission control online</p>
+            <h2 class="menu-panel__title" id="menu-heading">The dome is yours.</h2>
+            <p class="menu-panel__description">
+              The eclipse is in alignment. Take the controls and guide the observatory drone.
+            </p>
+            <nav class="menu-actions" aria-label="Main menu">
+              <button class="menu-button menu-button--primary" id="play-button" type="button">
+                <span>Play</span><span class="menu-button__arrow" aria-hidden="true">→</span>
+              </button>
+              <button class="menu-button" id="instructions-button" type="button">
+                <span>Instructions</span><span class="menu-button__arrow" aria-hidden="true">→</span>
+              </button>
+              <button class="menu-button" id="levels-button" type="button">
+                <span>Level Selection</span><span class="menu-button__arrow" aria-hidden="true">→</span>
+              </button>
+              <button class="menu-button" id="sound-button" type="button" aria-pressed="false">
+                <span>Sound</span><span class="menu-button__state" id="sound-state">Off</span>
+              </button>
+            </nav>
+            <div class="menu-panel__footer">
+              <span>WASD / ARROWS TO MOVE</span>
+              <span>VER 1.0</span>
+            </div>
+          </section>
+
+          <section
+            class="menu-panel menu-panel--subpanel"
+            id="instructions-panel"
+            aria-labelledby="instructions-heading"
+            hidden
+          >
+            <button class="menu-back" type="button" data-menu-back>← Main menu</button>
+            <p class="menu-panel__eyebrow"><span></span> Flight manual</p>
+            <h2 class="menu-panel__title" id="instructions-heading" tabindex="-1">How to play</h2>
+            <p class="menu-panel__description">
+              Pilot the inspection drone through the observatory while the eclipse passes overhead.
+            </p>
+            <div class="instruction-list">
+              <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Move the drone</span></div>
+              <div><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd><span>Alternative controls</span></div>
+              <div><kbd>ESC</kbd><span>Return to the main menu</span></div>
+            </div>
+            <button class="menu-button menu-button--primary menu-button--wide" type="button" data-menu-back>
+              Return to menu
+            </button>
+          </section>
+
+          <section
+            class="menu-panel menu-panel--subpanel"
+            id="levels-panel"
+            aria-labelledby="levels-heading"
+            hidden
+          >
+            <button class="menu-back" type="button" data-menu-back>← Main menu</button>
+            <p class="menu-panel__eyebrow"><span></span> Mission archive</p>
+            <h2 class="menu-panel__title" id="levels-heading" tabindex="-1">Select a sector</h2>
+            <p class="menu-panel__description">Choose a route through the lunar observatory.</p>
+            <div class="level-list" role="group" aria-label="Available sectors">
+              <button class="level-option is-selected" type="button" data-level="01" aria-pressed="true">
+                <span class="level-option__number">01</span>
+                <span class="level-option__copy"><strong>Eclipse Approach</strong><small>Observation deck</small></span>
+                <span class="level-option__marker" aria-hidden="true">●</span>
+              </button>
+              <button class="level-option" type="button" data-level="02" aria-pressed="false">
+                <span class="level-option__number">02</span>
+                <span class="level-option__copy"><strong>Corona Platform</strong><small>Upper gantry</small></span>
+                <span class="level-option__marker" aria-hidden="true">○</span>
+              </button>
+              <button class="level-option" type="button" data-level="03" aria-pressed="false">
+                <span class="level-option__number">03</span>
+                <span class="level-option__copy"><strong>Shadow Gallery</strong><small>Lower dome</small></span>
+                <span class="level-option__marker" aria-hidden="true">○</span>
+              </button>
+            </div>
+            <button class="menu-button menu-button--primary menu-button--wide" id="launch-level-button" type="button">
+              Launch sector 01
+            </button>
+          </section>
+        </div>
       </section>
 
       <footer class="game__footer">

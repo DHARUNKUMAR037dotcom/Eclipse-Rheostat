@@ -3,11 +3,23 @@
 const canvas = document.querySelector("#game-canvas");
 const context = canvas.getContext("2d");
 const screen = canvas.parentElement;
+const menuOverlay = document.querySelector("#menu-overlay");
+const menuHome = document.querySelector("#menu-home");
+const instructionsPanel = document.querySelector("#instructions-panel");
+const levelsPanel = document.querySelector("#levels-panel");
+const playButton = document.querySelector("#play-button");
+const launchLevelButton = document.querySelector("#launch-level-button");
+const soundButton = document.querySelector("#sound-button");
+const soundState = document.querySelector("#sound-state");
 const sceneWidth = 960;
 const sceneHeight = 540;
 
 const keys = new Set();
 const drone = { x: 480, y: 344, speed: 220, angle: 0 };
+let playing = false;
+let soundEnabled = false;
+let audioContext = null;
+let selectedLevel = "01";
 let width = 0;
 let height = 0;
 let lastFrame = 0;
@@ -394,10 +406,96 @@ function drawHud() {
   context.fillText("LUNAR DOME  /  OBSERVATION DECK", 26, 32);
   context.textAlign = "right";
   context.fillStyle = "rgba(221, 175, 125, 0.82)";
-  context.fillText("TOTALITY  •  00:04:18", 934, 32);
+  context.fillText(`SECTOR ${selectedLevel}  •  TOTALITY 00:04:18`, 934, 32);
   context.textAlign = "left";
   context.letterSpacing = "0px";
 }
+
+function playUiTone(frequency = 520) {
+  if (!soundEnabled || !window.AudioContext) return;
+
+  if (!audioContext) audioContext = new window.AudioContext();
+  const oscillator = audioContext.createOscillator();
+  const gain = audioContext.createGain();
+  const startTime = audioContext.currentTime;
+
+  oscillator.type = "sine";
+  oscillator.frequency.setValueAtTime(frequency, startTime);
+  gain.gain.setValueAtTime(0.045, startTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.09);
+  oscillator.connect(gain);
+  gain.connect(audioContext.destination);
+  oscillator.start(startTime);
+  oscillator.stop(startTime + 0.1);
+}
+
+function showMenuView(view, moveFocus = false) {
+  const panels = {
+    home: menuHome,
+    instructions: instructionsPanel,
+    levels: levelsPanel,
+  };
+
+  for (const [name, panel] of Object.entries(panels)) {
+    panel.hidden = name !== view;
+  }
+
+  if (moveFocus) {
+    if (view === "home") {
+      playButton.focus();
+    } else {
+      panels[view].querySelector(".menu-panel__title").focus();
+    }
+  }
+}
+
+function startGame() {
+  playing = true;
+  keys.clear();
+  menuOverlay.hidden = true;
+  screen.setAttribute("aria-label", `Eclipse Rheostat gameplay, sector ${selectedLevel}`);
+  screen.focus();
+  playUiTone(660);
+}
+
+playButton.addEventListener("click", startGame);
+document.querySelector("#instructions-button").addEventListener("click", () => {
+  showMenuView("instructions", true);
+  playUiTone(440);
+});
+document.querySelector("#levels-button").addEventListener("click", () => {
+  showMenuView("levels", true);
+  playUiTone(440);
+});
+document.querySelectorAll("[data-menu-back]").forEach((button) => {
+  button.addEventListener("click", () => {
+    showMenuView("home", true);
+    playUiTone(390);
+  });
+});
+
+soundButton.addEventListener("click", () => {
+  soundEnabled = !soundEnabled;
+  soundButton.setAttribute("aria-pressed", String(soundEnabled));
+  soundState.textContent = soundEnabled ? "On" : "Off";
+  if (soundEnabled) playUiTone(560);
+});
+
+document.querySelectorAll("[data-level]").forEach((button) => {
+  button.addEventListener("click", () => {
+    selectedLevel = button.dataset.level;
+    document.querySelectorAll("[data-level]").forEach((option) => {
+      const selected = option === button;
+      option.classList.toggle("is-selected", selected);
+      option.setAttribute("aria-pressed", String(selected));
+      option.querySelector(".level-option__marker").textContent = selected ? "●" : "○";
+    });
+    launchLevelButton.textContent = `Launch sector ${selectedLevel}`;
+    playUiTone(480);
+  });
+});
+
+launchLevelButton.addEventListener("click", startGame);
 
 function drawScene(time) {
   context.clearRect(0, 0, sceneWidth, sceneHeight);
@@ -419,10 +517,12 @@ function update(time) {
 
   let dx = 0;
   let dy = 0;
-  if (keys.has("ArrowLeft") || keys.has("a")) dx -= 1;
-  if (keys.has("ArrowRight") || keys.has("d")) dx += 1;
-  if (keys.has("ArrowUp") || keys.has("w")) dy -= 1;
-  if (keys.has("ArrowDown") || keys.has("s")) dy += 1;
+  if (playing) {
+    if (keys.has("ArrowLeft") || keys.has("a")) dx -= 1;
+    if (keys.has("ArrowRight") || keys.has("d")) dx += 1;
+    if (keys.has("ArrowUp") || keys.has("w")) dy -= 1;
+    if (keys.has("ArrowDown") || keys.has("s")) dy += 1;
+  }
 
   if (dx !== 0 || dy !== 0) {
     const length = Math.hypot(dx, dy);
@@ -438,11 +538,24 @@ function update(time) {
 }
 
 window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    if (playing) {
+      playing = false;
+      menuOverlay.hidden = false;
+      showMenuView("home", true);
+      screen.setAttribute("aria-label", "Eclipse Rheostat main menu");
+    } else if (!instructionsPanel.hidden || !levelsPanel.hidden) {
+      showMenuView("home", true);
+    }
+    keys.clear();
+    return;
+  }
+
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-  if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(key)) {
+  if (playing && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(key)) {
     event.preventDefault();
   }
-  keys.add(key);
+  if (playing) keys.add(key);
 });
 
 window.addEventListener("keyup", (event) => {
