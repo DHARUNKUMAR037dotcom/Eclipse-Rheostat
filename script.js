@@ -24,11 +24,15 @@ const hudPowerTrack = document.querySelector(".hud-power__track");
 const rheostatControl = document.querySelector("#rheostat-control");
 const rheostatSlider = document.querySelector("#rheostat-alignment");
 const rheostatAlignmentValue = document.querySelector("#rheostat-alignment-value");
+const rheostatShadowZone = document.querySelector("#rheostat-shadow-zone");
 const rheostatSpeed = document.querySelector("#rheostat-speed");
 const alignmentStepButtons = document.querySelectorAll("[data-alignment-step]");
 const alignmentPresetButtons = document.querySelectorAll("[data-alignment-value]");
 const sceneWidth = 960;
 const sceneHeight = 540;
+const eclipseCycleDuration = 36;
+const penumbraRadius = 230;
+const umbraRadius = 70;
 const conveyorLanes = [
   {
     x: 202,
@@ -126,6 +130,7 @@ let scoreDistance = 0;
 let collisionCount = 0;
 let conveyorSpeed = 1.2;
 let alignment = 50;
+let eclipseElapsed = 0;
 let hudUpdateElapsed = 0;
 let width = 0;
 let height = 0;
@@ -187,6 +192,55 @@ function line(x1, y1, x2, y2, color, lineWidth = 1) {
   context.strokeStyle = color;
   context.lineWidth = lineWidth;
   context.stroke();
+}
+
+function getEclipseShadowState() {
+  const cyclePosition = (eclipseElapsed % eclipseCycleDuration) / eclipseCycleDuration;
+  const travelDistance = sceneWidth + penumbraRadius * 2;
+  const shadowX = -penumbraRadius + cyclePosition * travelDistance;
+  const distanceFromRheostat = Math.abs(shadowX - sceneWidth / 2);
+
+  if (distanceFromRheostat <= umbraRadius) {
+    return { x: shadowX, zone: "Umbra", efficiency: 0.58 };
+  }
+  if (distanceFromRheostat < penumbraRadius) {
+    const progress = (distanceFromRheostat - umbraRadius) / (penumbraRadius - umbraRadius);
+    const easedProgress = progress * progress * (3 - 2 * progress);
+    return { x: shadowX, zone: "Penumbra", efficiency: 0.58 + easedProgress * 0.42 };
+  }
+  return { x: shadowX, zone: "Sunlight", efficiency: 1 };
+}
+
+function drawSolarShadow() {
+  const shadow = getEclipseShadowState();
+  const penumbra = context.createLinearGradient(
+    shadow.x - penumbraRadius,
+    0,
+    shadow.x + penumbraRadius,
+    0,
+  );
+  penumbra.addColorStop(0, "rgba(46, 55, 87, 0)");
+  penumbra.addColorStop(0.18, "rgba(37, 46, 78, 0.08)");
+  penumbra.addColorStop(0.38, "rgba(29, 37, 68, 0.2)");
+  penumbra.addColorStop(0.62, "rgba(29, 37, 68, 0.2)");
+  penumbra.addColorStop(0.82, "rgba(37, 46, 78, 0.08)");
+  penumbra.addColorStop(1, "rgba(46, 55, 87, 0)");
+  context.fillStyle = penumbra;
+  context.fillRect(0, 0, sceneWidth, sceneHeight);
+
+  const umbra = context.createLinearGradient(
+    shadow.x - umbraRadius,
+    0,
+    shadow.x + umbraRadius,
+    0,
+  );
+  umbra.addColorStop(0, "rgba(15, 19, 39, 0)");
+  umbra.addColorStop(0.25, "rgba(15, 19, 39, 0.28)");
+  umbra.addColorStop(0.5, "rgba(12, 16, 34, 0.46)");
+  umbra.addColorStop(0.75, "rgba(15, 19, 39, 0.28)");
+  umbra.addColorStop(1, "rgba(15, 19, 39, 0)");
+  context.fillStyle = umbra;
+  context.fillRect(0, 0, sceneWidth, sceneHeight);
 }
 
 function drawBackground(time) {
@@ -737,10 +791,13 @@ function drawScene(time) {
     drawConveyor(lane.x, lane.y, lane.width, lane.height, time, index * 17, lane.direction);
     for (const item of lane.items) {
       drawConveyorCargo(item, lane);
-      drawCargoWarning(item, lane, time);
     }
   }
   drawFloor();
+  drawSolarShadow();
+  for (const lane of conveyorLanes) {
+    for (const item of lane.items) drawCargoWarning(item, lane, time);
+  }
   drawDrone();
 }
 
@@ -748,7 +805,8 @@ function updateHud() {
   const totalSeconds = Math.floor(elapsedSeconds);
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
-  const rheostatPower = Math.round(66 + alignment * 0.32);
+  const shadow = getEclipseShadowState();
+  const rheostatPower = Math.round((66 + alignment * 0.32) * shadow.efficiency);
 
   hudLevel.textContent = selectedLevel;
   hudScore.textContent = String(score).padStart(6, "0");
@@ -765,11 +823,13 @@ function updateHud() {
 function updateConveyorSpeed() {
   const levelBaseSpeed = 1.2 + (Number(selectedLevel) - 1) * 0.25;
   const alignmentFactor = 0.2 + (alignment / 100) * 1.6;
-  conveyorSpeed = Math.round(levelBaseSpeed * alignmentFactor * 10) / 10;
+  conveyorSpeed = levelBaseSpeed * alignmentFactor * getEclipseShadowState().efficiency;
 }
 
 function updateRheostatReadout() {
+  const shadow = getEclipseShadowState();
   rheostatAlignmentValue.textContent = `${alignment}%`;
+  rheostatShadowZone.textContent = shadow.zone;
   rheostatSlider.value = String(alignment);
   rheostatSlider.setAttribute(
     "aria-valuetext",
@@ -863,6 +923,8 @@ function updateCargoObjectCollisions(delta) {
 function update(time) {
   const delta = Math.min((time - lastFrame) / 1000, 0.05);
   lastFrame = time;
+  eclipseElapsed += delta;
+  updateConveyorSpeed();
   updateConveyorItems(delta);
   updateCargoObjectCollisions(delta);
 
@@ -922,6 +984,7 @@ function update(time) {
     hudUpdateElapsed += delta;
     if (hudUpdateElapsed >= 0.1) {
       updateHud();
+      updateRheostatReadout();
       hudUpdateElapsed = 0;
     }
   }
