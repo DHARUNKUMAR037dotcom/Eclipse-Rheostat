@@ -83,6 +83,37 @@
           </dl>
         </aside>
 
+        <aside
+          class="rheostat-control"
+          id="rheostat-control"
+          aria-label="Umbra-penumbra rheostat control"
+          hidden
+        >
+          <p class="rheostat-control__eyebrow">LIGHT / SHADOW CONTROL</p>
+          <div class="rheostat-control__heading">
+            <label for="rheostat-alignment">Rheostat alignment</label>
+            <output id="rheostat-alignment-value" for="rheostat-alignment">50%</output>
+          </div>
+          <input
+            id="rheostat-alignment"
+            class="rheostat-control__slider"
+            type="range"
+            min="0"
+            max="100"
+            step="1"
+            value="50"
+            aria-label="Umbra to penumbra alignment"
+            aria-valuetext="50% alignment"
+            aria-describedby="rheostat-alignment-hint"
+          />
+          <div class="rheostat-control__ends" aria-hidden="true">
+            <span>UMBRA</span><span>PENUMBRA</span>
+          </div>
+          <p class="rheostat-control__hint" id="rheostat-alignment-hint">
+            Conveyor flow <strong id="rheostat-speed">1.2 m/s</strong>
+          </p>
+        </aside>
+
         <div class="menu-overlay" id="menu-overlay">
           <section class="menu-panel" id="menu-home" aria-labelledby="menu-heading">
             <p class="menu-panel__eyebrow"><span></span> Mission control online</p>
@@ -120,7 +151,7 @@
             <p class="menu-panel__eyebrow"><span></span> Flight manual</p>
             <h2 class="menu-panel__title" id="instructions-heading" tabindex="-1">How to play</h2>
             <p class="menu-panel__description">
-              Pilot the drone through the observatory. Score builds as you travel; perimeter impacts count as collisions.
+              Pilot the drone through the observatory. Score builds as you travel; perimeter impacts count as collisions. Tune conveyor flow with the umbra-penumbra slider.
             </p>
             <div class="instruction-list">
               <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Move the drone</span></div>

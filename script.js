@@ -21,6 +21,10 @@ const hudTide = document.querySelector("#hud-tide");
 const hudPower = document.querySelector("#hud-power");
 const hudPowerFill = document.querySelector("#hud-power-fill");
 const hudPowerTrack = document.querySelector(".hud-power__track");
+const rheostatControl = document.querySelector("#rheostat-control");
+const rheostatSlider = document.querySelector("#rheostat-alignment");
+const rheostatAlignmentValue = document.querySelector("#rheostat-alignment-value");
+const rheostatSpeed = document.querySelector("#rheostat-speed");
 const sceneWidth = 960;
 const sceneHeight = 540;
 const conveyorLanes = [
@@ -62,6 +66,7 @@ let score = 0;
 let scoreDistance = 0;
 let collisionCount = 0;
 let conveyorSpeed = 1.2;
+let alignment = 50;
 let hudUpdateElapsed = 0;
 let width = 0;
 let height = 0;
@@ -548,7 +553,9 @@ function startGame() {
   collisionCount = 0;
   collisionContacts.clear();
   hudUpdateElapsed = 0;
-  conveyorSpeed = 1.2 + (Number(selectedLevel) - 1) * 0.25;
+  alignment = 50;
+  updateConveyorSpeed();
+  updateRheostatReadout();
   drone.x = 480;
   drone.y = 344;
   drone.angle = 0;
@@ -557,6 +564,7 @@ function startGame() {
   keys.clear();
   menuOverlay.hidden = true;
   gameHud.hidden = false;
+  rheostatControl.hidden = false;
   screen.setAttribute("aria-label", `Eclipse Rheostat gameplay, sector ${selectedLevel}`);
   screen.focus();
   playUiTone(660);
@@ -578,6 +586,13 @@ document.querySelectorAll("[data-menu-back]").forEach((button) => {
   });
 });
 
+rheostatSlider.addEventListener("input", () => {
+  alignment = Number(rheostatSlider.value);
+  updateConveyorSpeed();
+  updateRheostatReadout();
+  updateHud();
+});
+
 soundButton.addEventListener("click", () => {
   soundEnabled = !soundEnabled;
   soundButton.setAttribute("aria-pressed", String(soundEnabled));
@@ -588,7 +603,7 @@ soundButton.addEventListener("click", () => {
 document.querySelectorAll("[data-level]").forEach((button) => {
   button.addEventListener("click", () => {
     selectedLevel = button.dataset.level;
-    conveyorSpeed = 1.2 + (Number(selectedLevel) - 1) * 0.25;
+    updateConveyorSpeed();
     document.querySelectorAll("[data-level]").forEach((option) => {
       const selected = option === button;
       option.classList.toggle("is-selected", selected);
@@ -596,6 +611,7 @@ document.querySelectorAll("[data-level]").forEach((button) => {
       option.querySelector(".level-option__marker").textContent = selected ? "●" : "○";
     });
     launchLevelButton.textContent = `Launch sector ${selectedLevel}`;
+    updateRheostatReadout();
     updateHud();
     playUiTone(480);
   });
@@ -625,7 +641,7 @@ function updateHud() {
   const totalSeconds = Math.floor(elapsedSeconds);
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
-  const rheostatPower = Math.round(82 + Math.sin(elapsedSeconds * 0.45) * 7);
+  const rheostatPower = Math.round(66 + alignment * 0.32);
 
   hudLevel.textContent = selectedLevel;
   hudScore.textContent = String(score).padStart(6, "0");
@@ -637,6 +653,22 @@ function updateHud() {
   hudPower.textContent = `${rheostatPower}%`;
   hudPowerFill.style.width = `${rheostatPower}%`;
   hudPowerTrack.setAttribute("aria-valuenow", String(rheostatPower));
+}
+
+function updateConveyorSpeed() {
+  const levelBaseSpeed = 1.2 + (Number(selectedLevel) - 1) * 0.25;
+  const alignmentFactor = 0.2 + (alignment / 100) * 1.6;
+  conveyorSpeed = Math.round(levelBaseSpeed * alignmentFactor * 10) / 10;
+}
+
+function updateRheostatReadout() {
+  rheostatAlignmentValue.textContent = `${alignment}%`;
+  rheostatSlider.value = String(alignment);
+  rheostatSlider.setAttribute(
+    "aria-valuetext",
+    `${alignment}% ${alignment < 34 ? "umbra" : alignment > 66 ? "penumbra" : "transition"} alignment`,
+  );
+  rheostatSpeed.textContent = `${conveyorSpeed.toFixed(1)} m/s`;
 }
 
 function registerCollision(side) {
@@ -723,6 +755,7 @@ window.addEventListener("keydown", (event) => {
       playing = false;
       menuOverlay.hidden = false;
       gameHud.hidden = true;
+      rheostatControl.hidden = true;
       showMenuView("home", true);
       screen.setAttribute("aria-label", "Eclipse Rheostat main menu");
     } else if (!instructionsPanel.hidden || !levelsPanel.hidden) {
@@ -731,6 +764,8 @@ window.addEventListener("keydown", (event) => {
     keys.clear();
     return;
   }
+
+  if (event.target === rheostatSlider) return;
 
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   if (playing && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(key)) {

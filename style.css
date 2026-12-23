@@ -118,6 +118,121 @@ canvas {
   display: none;
 }
 
+.rheostat-control {
+  position: absolute;
+  z-index: 3;
+  top: 82px;
+  right: 12px;
+  width: min(290px, calc(100% - 24px));
+  padding: 11px 14px 9px;
+  border: 1px solid rgb(197 188 167 / 28%);
+  border-radius: 7px;
+  background: rgb(12 16 26 / 88%);
+  box-shadow: 0 8px 26px rgb(0 0 0 / 24%), inset 0 1px rgb(255 255 255 / 5%);
+  backdrop-filter: blur(12px);
+}
+
+.rheostat-control[hidden] {
+  display: none;
+}
+
+.rheostat-control__eyebrow {
+  margin: 0 0 6px;
+  color: #a6a8b2;
+  font-size: 0.53rem;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+}
+
+.rheostat-control__heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rheostat-control__heading label {
+  color: #e8dfd0;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.rheostat-control__heading output {
+  color: #f0c98e;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.rheostat-control__slider {
+  display: block;
+  width: 100%;
+  height: 18px;
+  margin: 5px 0 1px;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.rheostat-control__slider:focus-visible {
+  outline: 2px solid #e0b47c;
+  outline-offset: 3px;
+}
+
+.rheostat-control__slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #647b8a, #9fb59d 50%, #dfa66f);
+}
+
+.rheostat-control__slider::-moz-range-track {
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #647b8a, #9fb59d 50%, #dfa66f);
+}
+
+.rheostat-control__slider::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  appearance: none;
+  border: 2px solid #f1d39f;
+  border-radius: 50%;
+  background: #28333c;
+  box-shadow: 0 0 10px rgb(241 211 159 / 65%);
+}
+
+.rheostat-control__slider::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border: 2px solid #f1d39f;
+  border-radius: 50%;
+  background: #28333c;
+  box-shadow: 0 0 10px rgb(241 211 159 / 65%);
+}
+
+.rheostat-control__ends {
+  display: flex;
+  justify-content: space-between;
+  color: #989ca7;
+  font-size: 0.5rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+}
+
+.rheostat-control__hint {
+  margin: 7px 0 0;
+  color: #a6a8b2;
+  font-size: 0.65rem;
+}
+
+.rheostat-control__hint strong {
+  margin-left: 4px;
+  color: #b7d1b3;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
 .game-hud__grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -531,6 +646,37 @@ kbd {
     top: 6px;
     right: 6px;
     left: 6px;
+  }
+
+  .rheostat-control {
+    top: 90px;
+    right: 6px;
+    width: min(248px, calc(100% - 12px));
+    padding: 8px 10px 7px;
+  }
+
+  .rheostat-control__eyebrow {
+    margin-bottom: 4px;
+    font-size: 0.47rem;
+  }
+
+  .rheostat-control__heading label,
+  .rheostat-control__heading output {
+    font-size: 0.68rem;
+  }
+
+  .rheostat-control__slider {
+    height: 16px;
+    margin-top: 3px;
+  }
+
+  .rheostat-control__ends {
+    font-size: 0.45rem;
+  }
+
+  .rheostat-control__hint {
+    margin-top: 5px;
+    font-size: 0.58rem;
   }
 
   .game-hud__grid {
