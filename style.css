@@ -21,12 +21,13 @@ body {
   place-items: center;
   padding: 32px 20px;
   background:
-    radial-gradient(ellipse at 50% 0%, rgb(56 54 115 / 22%), transparent 58%),
+    radial-gradient(ellipse at 50% 8%, rgb(72 57 112 / 24%), transparent 52%),
     #080b18;
 }
 
 .game {
-  width: min(100%, 960px);
+  width: min(100%, 1120px);
+  min-width: 0;
 }
 
 .game__header,
@@ -43,10 +44,15 @@ body {
 
 .eyebrow {
   margin: 0 0 7px;
-  color: #9da2c7;
+  color: #a4a8c0;
   font-size: 0.75rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
+}
+
+.eyebrow span {
+  padding: 0 5px;
+  color: #d3a66e;
 }
 
 h1 {
@@ -61,7 +67,7 @@ h1 {
   align-items: center;
   gap: 9px;
   margin: 0;
-  color: #b6bbd7;
+  color: #c1c4d2;
   font-size: 0.875rem;
 }
 
@@ -69,8 +75,8 @@ h1 {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #73e5c1;
-  box-shadow: 0 0 12px rgb(115 229 193 / 75%);
+  background: #a8d7bc;
+  box-shadow: 0 0 12px rgb(168 215 188 / 65%);
 }
 
 .game__screen {
@@ -78,10 +84,13 @@ h1 {
   width: 100%;
   aspect-ratio: 16 / 9;
   min-height: 260px;
-  border: 1px solid rgb(180 187 255 / 20%);
-  border-radius: 12px;
-  background: #0b1022;
-  box-shadow: 0 24px 80px rgb(0 0 0 / 35%), 0 0 40px rgb(91 78 203 / 9%);
+  border: 1px solid rgb(191 177 157 / 24%);
+  border-radius: 9px;
+  background: #10121e;
+  box-shadow:
+    0 24px 80px rgb(0 0 0 / 42%),
+    0 0 48px rgb(91 78 123 / 12%),
+    inset 0 0 0 5px rgb(255 255 255 / 2%);
 }
 
 canvas {
@@ -92,7 +101,7 @@ canvas {
 
 .game__footer {
   margin-top: 16px;
-  color: #9da2c7;
+  color: #a5a8b8;
   font-size: 0.875rem;
 }
 
@@ -114,10 +123,10 @@ canvas {
 kbd {
   min-width: 27px;
   padding: 5px 7px;
-  border: 1px solid #343952;
+  border: 1px solid #414354;
   border-radius: 5px;
-  background: #151a2d;
-  color: #dfe2ff;
+  background: #191b27;
+  color: #e5dfd3;
   font: inherit;
   font-size: 0.75rem;
   text-align: center;
@@ -140,5 +149,9 @@ kbd {
 
   .game__screen {
     min-height: 220px;
+  }
+
+  .key-hints {
+    flex-wrap: wrap;
   }
 }

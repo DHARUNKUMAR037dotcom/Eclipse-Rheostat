@@ -3,21 +3,29 @@
 const canvas = document.querySelector("#game-canvas");
 const context = canvas.getContext("2d");
 const screen = canvas.parentElement;
+const sceneWidth = 960;
+const sceneHeight = 540;
 
 const keys = new Set();
-const ship = { x: 0, y: 0, radius: 11, speed: 250 };
+const drone = { x: 480, y: 344, speed: 220, angle: 0 };
 let width = 0;
 let height = 0;
 let lastFrame = 0;
 let stars = [];
 
 function createStars() {
-  const count = Math.floor((width * height) / 6500);
-  stars = Array.from({ length: count }, () => ({
-    x: Math.random() * width,
-    y: Math.random() * height,
-    radius: Math.random() * 1.4 + 0.3,
-    alpha: Math.random() * 0.55 + 0.25,
+  let seed = 4207;
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  stars = Array.from({ length: 190 }, () => ({
+    x: random() * sceneWidth,
+    y: random() * 440,
+    radius: random() * 1.25 + 0.3,
+    alpha: random() * 0.55 + 0.2,
+    phase: random() * Math.PI * 2,
   }));
 }
 
@@ -29,88 +37,380 @@ function resizeCanvas() {
   height = bounds.height;
   canvas.width = Math.round(width * pixelRatio);
   canvas.height = Math.round(height * pixelRatio);
-  context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-
-  if (ship.x === 0 && ship.y === 0) {
-    ship.x = width / 2;
-    ship.y = height / 2;
-  } else {
-    ship.x = Math.min(ship.x, width - ship.radius);
-    ship.y = Math.min(ship.y, height - ship.radius);
-  }
-
-  createStars();
+  context.setTransform(
+    (pixelRatio * width) / sceneWidth,
+    0,
+    0,
+    (pixelRatio * height) / sceneHeight,
+    0,
+    0,
+  );
 }
 
-function drawScene() {
-  context.clearRect(0, 0, width, height);
-  context.fillStyle = "#0b1022";
-  context.fillRect(0, 0, width, height);
+function roundedRect(x, y, w, h, radius, fill, stroke, lineWidth = 1) {
+  context.beginPath();
+  context.roundRect(x, y, w, h, radius);
+  if (fill) {
+    context.fillStyle = fill;
+    context.fill();
+  }
+  if (stroke) {
+    context.strokeStyle = stroke;
+    context.lineWidth = lineWidth;
+    context.stroke();
+  }
+}
 
-  const glow = context.createRadialGradient(
-    width * 0.72,
-    height * 0.34,
-    0,
-    width * 0.72,
-    height * 0.34,
-    width * 0.72,
-  );
-  glow.addColorStop(0, "rgba(80, 72, 160, 0.2)");
-  glow.addColorStop(1, "rgba(11, 16, 34, 0)");
-  context.fillStyle = glow;
-  context.fillRect(0, 0, width, height);
+function line(x1, y1, x2, y2, color, lineWidth = 1) {
+  context.beginPath();
+  context.moveTo(x1, y1);
+  context.lineTo(x2, y2);
+  context.strokeStyle = color;
+  context.lineWidth = lineWidth;
+  context.stroke();
+}
+
+function drawBackground(time) {
+  const sky = context.createLinearGradient(0, 0, 0, sceneHeight);
+  sky.addColorStop(0, "#111425");
+  sky.addColorStop(0.55, "#171927");
+  sky.addColorStop(1, "#10121b");
+  context.fillStyle = sky;
+  context.fillRect(0, 0, sceneWidth, sceneHeight);
+
+  const eclipseGlow = context.createRadialGradient(480, 152, 8, 480, 152, 300);
+  eclipseGlow.addColorStop(0, "rgba(231, 153, 94, 0.19)");
+  eclipseGlow.addColorStop(0.35, "rgba(151, 92, 96, 0.1)");
+  eclipseGlow.addColorStop(1, "rgba(48, 48, 73, 0)");
+  context.fillStyle = eclipseGlow;
+  context.fillRect(120, 0, 720, 440);
 
   for (const star of stars) {
-    context.globalAlpha = star.alpha;
-    context.fillStyle = "#dce3ff";
+    const shimmer = 0.76 + Math.sin(time * 0.0012 + star.phase) * 0.24;
+    context.globalAlpha = star.alpha * shimmer;
+    context.fillStyle = star.radius > 1.15 ? "#f8dfba" : "#cbd4e4";
     context.beginPath();
     context.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
     context.fill();
   }
   context.globalAlpha = 1;
 
-  context.strokeStyle = "rgba(142, 151, 210, 0.07)";
-  context.lineWidth = 1;
-  const gridSize = 48;
-  for (let x = width / 2 % gridSize; x < width; x += gridSize) {
-    context.beginPath();
-    context.moveTo(x, 0);
-    context.lineTo(x, height);
-    context.stroke();
-  }
-  for (let y = height / 2 % gridSize; y < height; y += gridSize) {
-    context.beginPath();
-    context.moveTo(0, y);
-    context.lineTo(width, y);
-    context.stroke();
-  }
+  drawEclipse(time);
+}
 
-  const shipGlow = context.createRadialGradient(
-    ship.x,
-    ship.y,
-    0,
-    ship.x,
-    ship.y,
-    30,
-  );
-  shipGlow.addColorStop(0, "rgba(117, 230, 215, 0.45)");
-  shipGlow.addColorStop(1, "rgba(117, 230, 215, 0)");
-  context.fillStyle = shipGlow;
+function drawEclipse(time) {
+  const pulse = 1 + Math.sin(time * 0.00055) * 0.012;
+  const halo = context.createRadialGradient(480, 152, 55, 480, 152, 118);
+  halo.addColorStop(0, "rgba(247, 190, 130, 0.26)");
+  halo.addColorStop(0.58, "rgba(229, 151, 111, 0.12)");
+  halo.addColorStop(1, "rgba(229, 151, 111, 0)");
+  context.fillStyle = halo;
   context.beginPath();
-  context.arc(ship.x, ship.y, 30, 0, Math.PI * 2);
+  context.arc(480, 152, 118, 0, Math.PI * 2);
   context.fill();
 
-  context.fillStyle = "#9ff5e3";
-  context.strokeStyle = "#e1fff8";
-  context.lineWidth = 2;
+  context.save();
+  context.translate(480, 152);
+  context.scale(pulse, pulse);
   context.beginPath();
-  context.moveTo(ship.x + ship.radius, ship.y);
-  context.lineTo(ship.x - ship.radius * 0.7, ship.y - ship.radius * 0.75);
-  context.lineTo(ship.x - ship.radius * 0.35, ship.y);
-  context.lineTo(ship.x - ship.radius * 0.7, ship.y + ship.radius * 0.75);
+  context.arc(0, 0, 61, 0, Math.PI * 2);
+  context.fillStyle = "#e5aa78";
+  context.shadowColor = "rgba(247, 171, 120, 0.85)";
+  context.shadowBlur = 28;
+  context.fill();
+  context.shadowBlur = 0;
+
+  context.beginPath();
+  context.arc(9, -5, 58, 0, Math.PI * 2);
+  context.fillStyle = "#111321";
+  context.fill();
+
+  context.beginPath();
+  context.arc(0, 0, 67, -2.35, 0.82);
+  context.strokeStyle = "rgba(255, 212, 157, 0.68)";
+  context.lineWidth = 1.5;
+  context.stroke();
+  context.restore();
+
+  context.beginPath();
+  context.ellipse(480, 152, 112, 22, 0, 0, Math.PI * 2);
+  context.strokeStyle = "rgba(226, 172, 137, 0.18)";
+  context.lineWidth = 1;
+  context.stroke();
+}
+
+function drawDome() {
+  context.save();
+  context.beginPath();
+  context.ellipse(480, 474, 456, 425, 0, Math.PI, Math.PI * 2);
+  context.strokeStyle = "rgba(194, 193, 197, 0.55)";
+  context.lineWidth = 13;
+  context.stroke();
+
+  context.beginPath();
+  context.ellipse(480, 474, 442, 411, 0, Math.PI, Math.PI * 2);
+  context.strokeStyle = "rgba(93, 105, 127, 0.58)";
+  context.lineWidth = 2;
+  context.stroke();
+
+  context.beginPath();
+  context.ellipse(480, 474, 426, 396, 0, Math.PI, Math.PI * 2);
+  context.strokeStyle = "rgba(101, 111, 132, 0.25)";
+  context.lineWidth = 1;
+  context.stroke();
+
+  for (let index = 1; index < 14; index += 1) {
+    const angle = Math.PI + (index / 14) * Math.PI;
+    const x = 480 + Math.cos(angle) * 450;
+    const y = 474 + Math.sin(angle) * 420;
+    line(480, 473, x, y, "rgba(142, 151, 168, 0.2)", index % 3 === 0 ? 2 : 1);
+    context.beginPath();
+    context.arc(x, y, 3, 0, Math.PI * 2);
+    context.fillStyle = "rgba(213, 173, 125, 0.58)";
+    context.fill();
+  }
+
+  for (let index = 0; index < 6; index += 1) {
+    const x = 178 + index * 120;
+    context.beginPath();
+    context.ellipse(x, 475, 145 + index * 8, 398 - index * 5, 0, Math.PI, Math.PI * 2);
+    context.strokeStyle = "rgba(112, 125, 144, 0.11)";
+    context.lineWidth = 1;
+    context.stroke();
+  }
+
+  context.restore();
+}
+
+function drawGear(x, y, radius, rotation, color) {
+  const teeth = 12;
+  context.save();
+  context.translate(x, y);
+  context.rotate(rotation);
+  context.beginPath();
+  for (let index = 0; index < teeth * 4; index += 1) {
+    const angle = (index / (teeth * 4)) * Math.PI * 2;
+    const pointRadius = index % 4 === 0 || index % 4 === 1 ? radius : radius * 0.79;
+    const pointX = Math.cos(angle) * pointRadius;
+    const pointY = Math.sin(angle) * pointRadius;
+    if (index === 0) context.moveTo(pointX, pointY);
+    else context.lineTo(pointX, pointY);
+  }
   context.closePath();
+  context.fillStyle = "rgba(26, 31, 43, 0.96)";
+  context.fill();
+  context.strokeStyle = color;
+  context.lineWidth = 2;
+  context.stroke();
+
+  context.beginPath();
+  context.arc(0, 0, radius * 0.47, 0, Math.PI * 2);
+  context.strokeStyle = "rgba(172, 179, 185, 0.52)";
+  context.lineWidth = 2;
+  context.stroke();
+  context.beginPath();
+  context.arc(0, 0, radius * 0.16, 0, Math.PI * 2);
+  context.fillStyle = color;
+  context.fill();
+  for (let index = 0; index < 4; index += 1) {
+    const angle = (index / 4) * Math.PI * 2;
+    line(0, 0, Math.cos(angle) * radius * 0.43, Math.sin(angle) * radius * 0.43, "rgba(190, 190, 184, 0.46)", 2);
+  }
+  context.restore();
+}
+
+function drawBalcony(mirrored) {
+  context.save();
+  if (mirrored) {
+    context.translate(sceneWidth, 0);
+    context.scale(-1, 1);
+  }
+
+  roundedRect(-12, 294, 264, 42, 4, "#252a35", "#596170", 1);
+  roundedRect(-8, 286, 260, 12, 3, "#454a53", "#a4a19a", 1);
+  line(4, 288, 238, 288, "#d5b27f", 2);
+  line(0, 312, 246, 312, "rgba(206, 177, 132, 0.36)", 1);
+  for (let x = 14; x < 244; x += 28) {
+    line(x, 270, x, 286, "rgba(182, 183, 180, 0.74)", 2);
+    context.beginPath();
+    context.arc(x, 286, 2, 0, Math.PI * 2);
+    context.fillStyle = "#d1b587";
+    context.fill();
+  }
+  line(12, 270, 242, 270, "#96989b", 3);
+
+  roundedRect(28, 202, 48, 83, 5, "#303541", "#727982", 2);
+  roundedRect(35, 211, 34, 41, 3, "#1a202b", "#626d77", 1);
+  line(41, 218, 63, 218, "rgba(130, 214, 208, 0.72)", 2);
+  line(41, 225, 58, 225, "rgba(130, 214, 208, 0.3)", 2);
+  line(52, 202, 52, 184, "#8d9297", 2);
+  context.beginPath();
+  context.arc(52, 182, 4, 0, Math.PI * 2);
+  context.fillStyle = "#d8b27f";
+  context.fill();
+
+  roundedRect(113, 250, 88, 34, 6, "#353a44", "#84888d", 2);
+  context.beginPath();
+  context.arc(158, 252, 16, Math.PI, Math.PI * 2);
+  context.fillStyle = "#252a34";
+  context.fill();
+  context.strokeStyle = "#a6a19a";
+  context.lineWidth = 2;
+  context.stroke();
+  context.beginPath();
+  context.arc(158, 252, 8, 0, Math.PI * 2);
+  context.fillStyle = "#88c4c0";
+  context.shadowColor = "rgba(105, 210, 205, 0.7)";
+  context.shadowBlur = 10;
+  context.fill();
+  context.shadowBlur = 0;
+
+  line(116, 278, 116, 291, "#8b9094", 3);
+  line(198, 278, 198, 291, "#8b9094", 3);
+  drawGear(98, 326, 26, 0.12, "#8c9295");
+  context.restore();
+}
+
+function drawSupportMachinery(time) {
+  for (const x of [72, 888]) {
+    roundedRect(x - 25, 339, 50, 130, 5, "#272d39", "#636d78", 2);
+    roundedRect(x - 18, 351, 36, 44, 3, "#151b27", "#58636e", 1);
+    line(x - 10, 359, x + 10, 359, "rgba(135, 205, 192, 0.72)", 2);
+    line(x - 10, 368, x + 5, 368, "rgba(135, 205, 192, 0.3)", 2);
+    line(x - 23, 410, x + 23, 410, "#a58b68", 2);
+    drawGear(x, 435, 24, time * 0.0003 * (x < 480 ? 1 : -1), "#9a8d77");
+    roundedRect(x - 31, 466, 62, 18, 3, "#3d424b", "#737982", 1);
+  }
+
+  roundedRect(392, 322, 176, 44, 6, "#303541", "#85868a", 2);
+  roundedRect(405, 330, 150, 25, 4, "#181e2a", "#636c75", 1);
+  for (let index = 0; index < 7; index += 1) {
+    const x = 415 + index * 19;
+    roundedRect(x, 337, 10, 4, 1, index === 3 ? "#e5b57a" : "#82c5be");
+  }
+  line(408, 363, 398, 378, "#777e83", 3);
+  line(552, 363, 562, 378, "#777e83", 3);
+}
+
+function drawConveyor(x, y, conveyorWidth, height, time, offset) {
+  roundedRect(x - 12, y - 5, conveyorWidth + 24, height + 12, 7, "#272c35", "#71747a", 2);
+  roundedRect(x, y, conveyorWidth, height, 4, "#101722", "#58636e", 1);
+
+  const beltGradient = context.createLinearGradient(0, y, 0, y + height);
+  beltGradient.addColorStop(0, "#303541");
+  beltGradient.addColorStop(0.5, "#1b222e");
+  beltGradient.addColorStop(1, "#131a24");
+  roundedRect(x + 4, y + 4, conveyorWidth - 8, height - 8, 3, beltGradient);
+
+  context.save();
+  context.beginPath();
+  context.roundRect(x + 4, y + 4, conveyorWidth - 8, height - 8, 3);
+  context.clip();
+  const spacing = 34;
+  const scroll = (time * 0.035 + offset) % spacing;
+  for (let stripeX = x - spacing + scroll; stripeX < x + conveyorWidth + spacing; stripeX += spacing) {
+    line(stripeX, y + 5, stripeX + 13, y + height - 5, "rgba(164, 174, 181, 0.38)", 2);
+    line(stripeX + 17, y + 5, stripeX + 30, y + height - 5, "rgba(91, 187, 176, 0.2)", 1);
+  }
+  context.restore();
+
+  for (const rollerX of [x + 10, x + conveyorWidth - 10]) {
+    context.beginPath();
+    context.arc(rollerX, y + height / 2, 5, 0, Math.PI * 2);
+    context.fillStyle = "#8b9296";
+    context.fill();
+  }
+  line(x + 12, y - 2, x + conveyorWidth - 12, y - 2, "rgba(176, 211, 197, 0.7)", 1);
+}
+
+function drawFloor() {
+  const floor = context.createLinearGradient(0, 468, 0, 540);
+  floor.addColorStop(0, "#292d36");
+  floor.addColorStop(1, "#12151d");
+  context.fillStyle = floor;
+  context.fillRect(0, 468, sceneWidth, 72);
+  line(0, 469, sceneWidth, 469, "#73757a", 2);
+
+  for (let index = 0; index < 13; index += 1) {
+    const x = index * 80 + 20;
+    line(x, 472, x - 16, 540, "rgba(133, 139, 145, 0.19)", 1);
+  }
+  for (const x of [265, 695]) {
+    line(x, 475, x, 525, "#a2a19b", 2);
+    for (let y = 482; y < 520; y += 12) {
+      line(x - 5, y, x + 5, y, "#777d83", 1);
+    }
+  }
+}
+
+function drawDrone() {
+  context.save();
+  context.translate(drone.x, drone.y);
+  context.rotate(drone.angle);
+
+  const glow = context.createRadialGradient(0, 0, 2, 0, 0, 38);
+  glow.addColorStop(0, "rgba(123, 212, 202, 0.23)");
+  glow.addColorStop(1, "rgba(123, 212, 202, 0)");
+  context.fillStyle = glow;
+  context.beginPath();
+  context.arc(0, 0, 38, 0, Math.PI * 2);
+  context.fill();
+
+  context.beginPath();
+  context.moveTo(20, 0);
+  context.lineTo(9, -6);
+  context.lineTo(2, -15);
+  context.lineTo(-8, -15);
+  context.lineTo(-17, -8);
+  context.lineTo(-21, 0);
+  context.lineTo(-17, 8);
+  context.lineTo(-8, 15);
+  context.lineTo(2, 15);
+  context.lineTo(9, 6);
+  context.closePath();
+  context.fillStyle = "#9bb9b4";
+  context.strokeStyle = "#e5d7bc";
+  context.lineWidth = 1.5;
   context.fill();
   context.stroke();
+
+  roundedRect(-9, -5, 18, 10, 4, "#283640", "#b3d4c8", 1);
+  context.beginPath();
+  context.arc(6, 0, 3, 0, Math.PI * 2);
+  context.fillStyle = "#f4c27e";
+  context.shadowColor = "#f4c27e";
+  context.shadowBlur = 9;
+  context.fill();
+  context.shadowBlur = 0;
+  line(-13, -7, -19, -13, "#82c9bf", 2);
+  line(-13, 7, -19, 13, "#82c9bf", 2);
+  context.restore();
+}
+
+function drawHud() {
+  context.font = "11px 'Segoe UI', sans-serif";
+  context.letterSpacing = "1.5px";
+  context.fillStyle = "rgba(222, 220, 207, 0.76)";
+  context.fillText("LUNAR DOME  /  OBSERVATION DECK", 26, 32);
+  context.textAlign = "right";
+  context.fillStyle = "rgba(221, 175, 125, 0.82)";
+  context.fillText("TOTALITY  •  00:04:18", 934, 32);
+  context.textAlign = "left";
+  context.letterSpacing = "0px";
+}
+
+function drawScene(time) {
+  context.clearRect(0, 0, sceneWidth, sceneHeight);
+  drawBackground(time);
+  drawDome();
+  drawBalcony(false);
+  drawBalcony(true);
+  drawSupportMachinery(time);
+  drawConveyor(202, 379, 556, 31, time, 0);
+  drawConveyor(152, 424, 656, 34, time, 17);
+  drawFloor();
+  drawDrone();
+  drawHud();
 }
 
 function update(time) {
@@ -126,13 +426,14 @@ function update(time) {
 
   if (dx !== 0 || dy !== 0) {
     const length = Math.hypot(dx, dy);
-    ship.x += (dx / length) * ship.speed * delta;
-    ship.y += (dy / length) * ship.speed * delta;
+    drone.x += (dx / length) * drone.speed * delta;
+    drone.y += (dy / length) * drone.speed * delta;
+    drone.angle = Math.atan2(dy, dx);
   }
 
-  ship.x = Math.max(ship.radius, Math.min(width - ship.radius, ship.x));
-  ship.y = Math.max(ship.radius, Math.min(height - ship.radius, ship.y));
-  drawScene();
+  drone.x = Math.max(28, Math.min(sceneWidth - 28, drone.x));
+  drone.y = Math.max(65, Math.min(sceneHeight - 32, drone.y));
+  drawScene(time);
   window.requestAnimationFrame(update);
 }
 
@@ -152,5 +453,6 @@ window.addEventListener("keyup", (event) => {
 window.addEventListener("blur", () => keys.clear());
 window.addEventListener("resize", resizeCanvas);
 
+createStars();
 resizeCanvas();
 window.requestAnimationFrame(update);
