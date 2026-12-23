@@ -36,7 +36,7 @@ const conveyorLanes = [
     width: 556,
     height: 31,
     direction: 1,
-    gap: 220,
+    gap: 64,
     items: [
       {
         id: "upper-crate",
@@ -51,13 +51,14 @@ const conveyorLanes = [
         collisionCooldown: 0,
         hitFlash: 0,
         colliding: false,
+        warningLevel: 0,
       },
       {
         id: "upper-core",
         x: 525,
         width: 22,
         height: 21,
-        speed: 26,
+        speed: 36,
         type: "core",
         collisionRadius: 12,
         knockback: 10,
@@ -65,6 +66,7 @@ const conveyorLanes = [
         collisionCooldown: 0,
         hitFlash: 0,
         colliding: false,
+        warningLevel: 0,
       },
     ],
   },
@@ -74,7 +76,7 @@ const conveyorLanes = [
     width: 656,
     height: 34,
     direction: -1,
-    gap: 220,
+    gap: 64,
     items: [
       {
         id: "lower-core",
@@ -89,13 +91,14 @@ const conveyorLanes = [
         collisionCooldown: 0,
         hitFlash: 0,
         colliding: false,
+        warningLevel: 0,
       },
       {
         id: "lower-crate",
         x: 558,
         width: 29,
         height: 20,
-        speed: 44,
+        speed: 57,
         type: "crate",
         collisionRadius: 18,
         knockback: 22,
@@ -103,6 +106,7 @@ const conveyorLanes = [
         collisionCooldown: 0,
         hitFlash: 0,
         colliding: false,
+        warningLevel: 0,
       },
     ],
   },
@@ -110,6 +114,7 @@ const conveyorLanes = [
 
 const keys = new Set();
 const collisionContacts = new Set();
+const cargoCollisionCooldowns = new Map();
 const drone = { x: 480, y: 344, radius: 11, speed: 220, angle: 0 };
 let playing = false;
 let soundEnabled = false;
@@ -478,6 +483,34 @@ function drawConveyorCargo(item, lane) {
   context.restore();
 }
 
+function drawCargoWarning(item, lane, time) {
+  if (item.warningLevel === 0) return;
+
+  const centerX = item.x + item.width / 2;
+  const centerY = lane.y - 11;
+  const isCollision = item.warningLevel > 1;
+  const pulse = 0.78 + Math.sin(time / 130) * 0.22;
+
+  context.save();
+  context.globalAlpha = pulse;
+  context.shadowColor = isCollision ? "#ff725e" : "#f2bd61";
+  context.shadowBlur = isCollision ? 11 : 7;
+  context.beginPath();
+  context.moveTo(centerX, centerY - 8);
+  context.lineTo(centerX - 7, centerY + 5);
+  context.lineTo(centerX + 7, centerY + 5);
+  context.closePath();
+  context.fillStyle = isCollision ? "#ff725e" : "#f2bd61";
+  context.fill();
+  context.shadowBlur = 0;
+  context.fillStyle = "#27221a";
+  context.font = "bold 10px monospace";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText("!", centerX, centerY + 1);
+  context.restore();
+}
+
 function updateConveyorItems(delta) {
   const speedScale = conveyorSpeed / 1.2;
 
@@ -499,6 +532,13 @@ function updateConveyorItems(delta) {
       }
     }
   }
+}
+
+function getCargoProgress(lane, item) {
+  const progress = lane.direction > 0
+    ? item.x - lane.x
+    : lane.x + lane.width - item.x - item.width;
+  return ((progress % lane.width) + lane.width) % lane.width;
 }
 
 function drawFloor() {
@@ -697,6 +737,7 @@ function drawScene(time) {
     drawConveyor(lane.x, lane.y, lane.width, lane.height, time, index * 17, lane.direction);
     for (const item of lane.items) {
       drawConveyorCargo(item, lane);
+      drawCargoWarning(item, lane, time);
     }
   }
   drawFloor();
@@ -757,27 +798,62 @@ function registerCollision(side) {
   playUiTone(220);
 }
 
-function updateCargoCollisions() {
-  for (const lane of conveyorLanes) {
-    const cargoY = lane.y + lane.height / 2;
-    for (const item of lane.items) {
-      const cargoX = item.x + item.width / 2;
-      const dx = drone.x - cargoX;
-      const dy = drone.y - cargoY;
-      const collisionRadius = drone.radius + item.collisionRadius;
-      const touching = dx * dx + dy * dy <= collisionRadius * collisionRadius;
-      const contactId = `cargo:${item.id}`;
+function updateCargoObjectCollisions(delta) {
+  for (const [pairId, cooldown] of cargoCollisionCooldowns) {
+    const remaining = cooldown - delta;
+    if (remaining <= 0) cargoCollisionCooldowns.delete(pairId);
+    else cargoCollisionCooldowns.set(pairId, remaining);
+  }
 
-      if (touching && !item.colliding) {
-        item.colliding = true;
-        if (item.collisionCooldown === 0) {
-          registerCollision(contactId);
-          item.collisionCooldown = item.collisionCooldownDuration;
+  for (const lane of conveyorLanes) {
+    for (const item of lane.items) item.warningLevel = 0;
+    if (lane.items.length < 2) continue;
+
+    const orderedItems = lane.items
+      .slice()
+      .sort((first, second) => getCargoProgress(lane, first) - getCargoProgress(lane, second));
+    const speedScale = conveyorSpeed / 1.2;
+
+    for (let index = 0; index < orderedItems.length; index += 1) {
+      const follower = orderedItems[index];
+      const leader = orderedItems[(index + 1) % orderedItems.length];
+      const followerProgress = getCargoProgress(lane, follower);
+      const leaderProgress = getCargoProgress(lane, leader);
+      const gap = ((leaderProgress - followerProgress - follower.width) % lane.width + lane.width) % lane.width;
+      const collisionPadding = Math.max(
+        0,
+        follower.collisionRadius + leader.collisionRadius - (follower.width + leader.width) / 2,
+      );
+      const colliding = gap <= collisionPadding;
+      const closingSpeed = (follower.speed - leader.speed) * speedScale;
+      const timeToCollision = closingSpeed > 0
+        ? Math.max(0, gap - collisionPadding) / closingSpeed
+        : Infinity;
+      const warning = colliding || gap <= 72 || timeToCollision <= 4;
+      const pairId = [follower.id, leader.id].sort().join(":");
+      const contactId = `cargo-pair:${pairId}`;
+
+      if (warning) {
+        const warningLevel = colliding ? 2 : 1;
+        follower.warningLevel = Math.max(follower.warningLevel, warningLevel);
+        leader.warningLevel = Math.max(leader.warningLevel, warningLevel);
+      }
+
+      if (colliding) {
+        follower.hitFlash = Math.max(follower.hitFlash, 0.24);
+        leader.hitFlash = Math.max(leader.hitFlash, 0.24);
+
+        if (!cargoCollisionCooldowns.has(pairId)) {
+          if (playing) registerCollision(contactId);
+          cargoCollisionCooldowns.set(
+            pairId,
+            Math.max(follower.collisionCooldownDuration, leader.collisionCooldownDuration),
+          );
         }
-        item.x -= lane.direction * item.knockback;
-        item.hitFlash = 0.24;
-      } else if (!touching) {
-        item.colliding = false;
+
+        const correction = collisionPadding + 8 - gap;
+        follower.x -= lane.direction * correction;
+      } else {
         collisionContacts.delete(contactId);
       }
     }
@@ -788,6 +864,7 @@ function update(time) {
   const delta = Math.min((time - lastFrame) / 1000, 0.05);
   lastFrame = time;
   updateConveyorItems(delta);
+  updateCargoObjectCollisions(delta);
 
   if (playing) {
     elapsedSeconds += delta;
@@ -841,8 +918,6 @@ function update(time) {
       }
       drone.angle = Math.atan2(dy, dx);
     }
-
-    updateCargoCollisions();
 
     hudUpdateElapsed += delta;
     if (hudUpdateElapsed >= 0.1) {
